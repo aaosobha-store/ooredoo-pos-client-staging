@@ -23,7 +23,7 @@ jobs:
           VITE_API_URL: ${{ vars.VITE_API_URL }}
           POS_APPROVED_API_ORIGIN: ${{ vars.POS_APPROVED_API_ORIGIN }}
         run: npm run build:release
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: vars.POS_APPROVED_API_ORIGIN != ''
         with:
           name: pos-${{ github.sha }}
