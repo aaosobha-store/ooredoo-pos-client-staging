@@ -1,4 +1,6 @@
 import { scheduleLoad } from '../../hooks/scheduleLoad';
+import { useContext } from 'react';
+import { AuthContext } from '../../context/authState';
 import { useLanguage } from '../../context/LanguageContext';
 import { useEffectEvent, useState, useEffect } from 'react';
 import api from '../../api/axios';
@@ -27,6 +29,7 @@ const inputCls = 'w-full rounded-xl border border-gray-300 px-4 py-2.5 text-sm f
 const labelCls = 'block text-[10px] font-black text-gray-500 mb-1.5 uppercase tracking-wider';
 
 export default function LoyaltySettings() {
+  const { user } = useContext(AuthContext);
   const { t } = useLanguage();
   const [form, setForm] = useState(DEFAULT_SETTINGS);
   const [loading, setLoading] = useState(true);
@@ -72,7 +75,7 @@ export default function LoyaltySettings() {
       }
 
       await api.patch('/settings/loyalty', payload);
-      setSuccess(t('loyalty.updated_globally'));
+      setSuccess(user?.storeId ? 'Store loyalty rules saved.' : 'Default rules saved for new stores.');
       setTimeout(() => setSuccess(''), 4500);
     } catch (err) {
       setError(err.response?.data?.message || err.message || 'Failed to save loyalty settings.');
@@ -99,7 +102,7 @@ export default function LoyaltySettings() {
             <Award className="text-purple-600" /> Loyalty Program Control Center
           </h1>
           <p className="text-sm text-gray-500 font-medium mt-1">
-            {t('loyalty.control_subtitle')}
+            {user?.storeId ? 'Rules for the selected store.' : 'Default rules for newly created stores.'}
           </p>
         </div>
         <button
@@ -133,7 +136,7 @@ export default function LoyaltySettings() {
             <h2 className="text-white font-black text-base flex items-center gap-2">
               <Coins size={18} className="text-amber-400" /> Base Earning Rules (Per Sale)
             </h2>
-            <span className="text-[10px] font-bold uppercase tracking-widest text-gray-400">{t('loyalty.applies_globally')}</span>
+            <span className="text-[10px] font-bold uppercase tracking-widest text-gray-400">{user?.storeId ? 'Selected store' : 'New store defaults'}</span>
           </div>
           <div className="p-6 md:p-8 grid grid-cols-1 md:grid-cols-3 gap-6">
             <div className="bg-blue-50/40 border border-blue-100 rounded-2xl p-5">
