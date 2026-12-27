@@ -15,6 +15,7 @@ const ManageUsers = lazy(() => import('./pages/admin/ManageUsers'));
 const ManageOffers = lazy(() => import('./pages/admin/ManageOffers'));
 const CashierCustomers = lazy(() => import('./pages/cashier/Customers'));
 const CashManagement = lazy(() => import('./pages/admin/CashManagement'));
+const StoreAhlaBalances = lazy(() => import('./pages/admin/StoreAhlaBalances'));
 const DailyReports = lazy(() => import('./pages/admin/DailyReports'));
 const ManageProducts = lazy(() => import('./pages/admin/ManageProducts'));
 const ManageCustomers = lazy(() => import('./pages/admin/ManageCustomers'));
@@ -67,6 +68,7 @@ function App() {
                       <Route path="/admin/platform" element={<AdminDashboard />} />
                     </Route>
                     <Route element={<ProtectedRoute requireStoreAdmin />}>
+                      <Route path="/admin/ahla" element={<StoreAhlaBalances />} />
                       <Route path="/admin/staff" element={<StoreStaff />} />
                       <Route path="/admin/store-audit" element={<StoreAudit />} />
                     </Route>

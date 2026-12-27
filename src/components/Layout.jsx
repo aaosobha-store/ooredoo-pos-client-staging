@@ -753,6 +753,7 @@ export default function Layout() {
                 </>}
                 {user.storeId && <>
                   <NavLink to="/admin/staff" className={navLinkClass} onClick={closeSidebar}><Users size={18} /> Cashiers &amp; Staff</NavLink>
+                  <NavLink to="/admin/ahla" className={navLinkClass} onClick={closeSidebar}><Wallet size={18} /> Ahla balances</NavLink>
                   <NavLink to="/admin/store-audit" className={navLinkClass} onClick={closeSidebar}><Activity size={18} /> Store audit log</NavLink>
                 </>}
                 {user.isSuperuser && !user.storeId && (<NavLink to="/admin/offers" className={navLinkClass} onClick={closeSidebar}><Tags size={18} /> {t('layout.sim_offers')}</NavLink>)}
