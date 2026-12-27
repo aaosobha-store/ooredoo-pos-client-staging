@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import {
   X, Search, Undo2, CheckCircle2, AlertCircle, RefreshCw,
   Smartphone, Package, Calendar, User, Hash,
@@ -41,6 +41,7 @@ export default function ProductReturnModal({ sessionId = null, onClose, onComple
   const [reason, setReason] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [createdReturn, setCreatedReturn] = useState(null);
+  const returnAttempt = useRef(null);
 
   const fetchSales = useCallback(async (qStr, dWindow) => {
     setLoading(true);
@@ -76,8 +77,11 @@ export default function ProductReturnModal({ sessionId = null, onClose, onComple
     setSubmitting(true);
     setError('');
     try {
+      if (returnAttempt.current?.saleId !== selectedSale.id) {
+        returnAttempt.current = { saleId: selectedSale.id, key: newIdemKey() };
+      }
       const payload = {
-        idempotency_key: newIdemKey(),
+        idempotency_key: returnAttempt.current.key,
         accessory_sale_id: selectedSale.id,
         ...(selectedSale.serial_id ? { serial_id: selectedSale.serial_id } : {}),
         ...(sessionId ? { refund_session_id: sessionId } : {}),

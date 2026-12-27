@@ -9,6 +9,8 @@ import {
 } from 'lucide-react';
 import { money, apiError, newKey } from '../../utils/inventoryUi';
 import ProductSearchSelect from '../../components/Productsearchselect';
+import { useAuth } from '../../hooks/useAuth';
+import StockDocuments from './StockDocuments';
 
 const input = 'w-full rounded-xl border border-gray-300 px-4 py-2.5 text-sm font-medium outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-shadow';
 const th = 'p-4 text-[10px] font-black text-gray-500 uppercase tracking-wider text-start';
@@ -19,11 +21,14 @@ const TABS = [
   ['devices', Smartphone, 'Device Tracker'], 
   ['adjust', SlidersHorizontal, 'Adjustments'], 
   ['returns', Undo2, 'Returns'], 
+  ['supplier_returns', Undo2, 'Supplier returns'],
+  ['transfers', ArrowUpRight, 'Stock transfers'],
   ['reconcile', ShieldCheck, 'Reconciliation']
 ];
 
 export default function StockManagement() {
   const { t } = useLanguage();
+  const { user } = useAuth();
   const [selection, chooseTab] = useState(null);
   const [error, setError] = useState('');
   const [msg, setMsg] = useState('');
@@ -48,7 +53,7 @@ export default function StockManagement() {
         {/* Modern Pill Navigation */}
         <div className="flex overflow-x-auto custom-scrollbar pb-2">
           <div className="flex bg-gray-100/80 p-1.5 rounded-2xl gap-1">
-            {TABS.map(([id, Icon, fallback]) => (
+            {TABS.filter(([id]) => !user?.storeId || !['devices', 'adjust', 'reconcile'].includes(id)).map(([id, Icon, fallback]) => (
               <button 
                 key={id} 
                 onClick={() => { setTab(id); setError(''); setMsg(''); }} 
@@ -80,12 +85,14 @@ export default function StockManagement() {
 
       {/* TAB CONTENT */}
       <div className="animate-in fade-in slide-in-from-bottom-4 duration-300">
-        {tab === 'stock' && <StockTab t={t} fail={fail} />}
+        {tab === 'stock' && <StockTab t={t} fail={fail} scoped={!!user?.storeId} />}
         {tab === 'alerts' && <AlertsTab t={t} fail={fail} />}
         {tab === 'movements' && <MovementsTab t={t} fail={fail} />}
         {tab === 'devices' && <DevicesTab t={t} fail={fail} ok={ok} />}
         {tab === 'adjust' && <AdjustTab t={t} fail={fail} ok={ok} />}
         {tab === 'returns' && <ReturnsTab t={t} fail={fail} ok={ok} />}
+        {tab === 'supplier_returns' && <StockDocuments key="supplier-returns" transfer={false} />}
+        {tab === 'transfers' && <StockDocuments key="transfers" transfer />}
         {tab === 'reconcile' && <ReconcileTab t={t} fail={fail} ok={ok} />}
       </div>
     </div>
@@ -99,7 +106,7 @@ const Card = ({ children }) => (
 // ─────────────────────────────────────────────────────────────────────────────
 // 1. STOCK OVERVIEW
 // ─────────────────────────────────────────────────────────────────────────────
-function StockTab({ t, fail }) {
+function StockTab({ t, fail, scoped }) {
   const [data, setData] = useState({ items: [] });
   const [val, setVal] = useState(null);
   const [search, setSearch] = useState('');
@@ -116,8 +123,8 @@ function StockTab({ t, fail }) {
   }, [search, onlyProduct]); // eslint-disable-line
   
   useEffect(() => {
-    if (onlyProduct) api.get(`/inventory/products/${onlyProduct}/history`).then((r) => setHistory(r.data.data)).catch(fail);
-  }, [onlyProduct]); // eslint-disable-line
+    if (onlyProduct && !scoped) api.get(`/inventory/products/${onlyProduct}/history`).then((r) => setHistory(r.data.data)).catch(fail);
+  }, [onlyProduct, scoped]); // eslint-disable-line
   
   useEffect(() => { 
     api.get('/inventory/valuation').then((r) => setVal(r.data.data)).catch(fail); 
@@ -176,7 +183,7 @@ function StockTab({ t, fail }) {
                 <tr><td colSpan="8" className="p-8 text-center text-gray-500 font-medium">{t('stockmgmt.no_match')}</td></tr>
               ) : (
                 data.items.map((p) => (
-                  <tr key={p.id} onClick={() => showHistory(p.id)} className="hover:bg-blue-50/50 cursor-pointer transition-colors group">
+                  <tr key={p.id} onClick={scoped ? undefined : () => showHistory(p.id)} className={`hover:bg-blue-50/50 transition-colors group ${scoped ? '' : 'cursor-pointer'}`}>
                     <td className="p-4 font-mono text-[11px] text-gray-500">{p.sku}</td>
                     <td className="p-4 font-bold text-gray-900">{p.name}{p.track_serial ? ' 📱' : ''}</td>
                     <td className="p-4 font-medium">{p.on_hand}</td>

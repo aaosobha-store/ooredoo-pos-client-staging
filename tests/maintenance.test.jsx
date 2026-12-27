@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { StrictMode, useState } from 'react';
 import { LanguageProvider } from '../src/context/LanguageProvider';
@@ -7,6 +7,7 @@ import { AdminDataContext } from '../src/context/AdminDataContext';
 import { AuthContext } from '../src/context/authState';
 import AdminAdvances from '../src/pages/admin/AdminAdvances';
 import ManageProducts from '../src/pages/admin/ManageProducts';
+import StockDocuments from '../src/pages/admin/StockDocuments';
 import CustomerSearchInput from '../src/components/CustomerSearchInput';
 import { ReceiptContent } from '../src/components/ReceiptModal';
 import { safeCsvCell } from '../src/utils/csv';
@@ -97,6 +98,31 @@ it('edits a store listing without writing the shared product or resending an unc
   await waitFor(()=>expect(refreshAdminData).toHaveBeenCalledOnce());
   expect(put).toHaveBeenCalledWith('/products/7/store-listing',
     {price:'175',real_price:80,commission_amount:5,is_active:true});
+});
+
+it('keeps the selected source store and offers only admin destinations for transfers', async () => {
+  const resources = {
+    '/inventory/transfers': [],
+    '/stores': [{id:2,name:'Source',role:'admin'},{id:3,name:'Destination',role:'admin'},{id:4,name:'Cashier only',role:'cashier'}],
+    '/products': [{id:7,name:'Cable',sku:'CABLE'}],
+  };
+  vi.spyOn(api,'get').mockImplementation(async url => ({data:{data:resources[url]}}));
+  const post = vi.spyOn(api,'post').mockResolvedValue({data:{data:{id:1}}});
+  render(<LanguageProvider>
+    <AuthContext.Provider value={{user:{storeId:2,isSuperuser:false}}}>
+      <StockDocuments transfer />
+    </AuthContext.Provider>
+  </LanguageProvider>);
+  const destination = screen.getByLabelText('Destination store');
+  await within(destination).findByRole('option',{name:'Destination'});
+  expect(screen.getByLabelText('Source store').disabled).toBe(true);
+  expect(within(destination).queryByRole('option',{name:'Cashier only'})).toBeNull();
+  fireEvent.change(destination,{target:{value:'3'}});
+  fireEvent.change(screen.getByLabelText('Product'),{target:{value:'7'}});
+  fireEvent.click(screen.getByRole('button',{name:/^save$/i}));
+  await waitFor(()=>expect(post).toHaveBeenCalledWith('/inventory/transfers',expect.objectContaining({
+    from_store_id:2,to_store_id:3,items:[{product_id:7,quantity:1}],
+  })));
 });
 
 it('guards customer CSV text and renders rejected batch totals', () => {

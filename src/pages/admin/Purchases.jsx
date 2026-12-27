@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { money, apiError, newKey, parseDeviceLines } from '../../utils/inventoryUi';
 import ProductSearchSelect from '../../components/Productsearchselect';
+import { useAuth } from '../../hooks/useAuth';
 
 const input = 'w-full rounded-xl border border-gray-300 px-4 py-2.5 text-sm font-medium outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-shadow';
 const label = 'block text-xs font-bold text-gray-500 mb-1.5 uppercase tracking-wider';
@@ -24,9 +25,12 @@ const STATUS_STYLE = {
 
 export default function Purchases() {
   const { t } = useLanguage();
+  const { user } = useAuth();
+  const storeId = user?.storeId;
   const [rows, setRows] = useState([]);
   const [suppliers, setSuppliers] = useState([]);
   const [products, setProducts] = useState([]);
+  const [stores, setStores] = useState([]);
   const [form, setForm] = useState(null);
   const [detail, setDetail] = useState(null);
   const [receiving, setReceiving] = useState(null);
@@ -37,10 +41,13 @@ export default function Purchases() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const [p, s, pr] = await Promise.all([api.get('/purchases'), api.get('/suppliers?active=true'), api.get('/products')]);
+      const [p, s, pr, storeResponse] = await Promise.all([
+        api.get('/purchases'), api.get('/purchases/options'), api.get('/products'), api.get('/stores'),
+      ]);
       setRows(p.data.data.items); 
       setSuppliers(s.data.data); 
       setProducts(pr.data.data.filter((x) => x.is_active));
+      setStores(storeResponse.data.data);
     } catch(e) {
       setError(apiError(e, t('common.action_failed')));
     } finally {
@@ -80,6 +87,7 @@ export default function Purchases() {
   }, [rows]);
 
   const submit = async (confirm) => {
+    if (!form.store_id) { setError(t('inv.receiving_store_required', 'Select a receiving store.')); return; }
     if (!form.supplier_id) { setError(t('inv.supplier_required', 'Please select a supplier.')); return; }
     if (form.items.some(i => !i.product_id)) { setError(t('inv.product_required', 'Please select a product for all lines.')); return; }
     
@@ -87,6 +95,7 @@ export default function Purchases() {
     try {
       const body = {
         supplier_id: Number(form.supplier_id), supplier_invoice_number: form.supplier_invoice_number || undefined,
+        store_id: Number(form.store_id),
         purchase_date: form.purchase_date || undefined, additional_costs: form.additional_costs || 0,
         additional_cost_allocation: form.additional_cost_allocation, notes: form.notes || undefined,
         status: confirm ? 'ordered' : 'draft', idempotency_key: form.key,
@@ -149,7 +158,7 @@ export default function Purchases() {
               <p className="text-sm text-gray-500 font-medium mt-1">{t('purchases.subtitle')}</p>
             </div>
             <button 
-              onClick={() => { setDetail(null); setForm({ key: newKey(), supplier_id: '', supplier_invoice_number: '', purchase_date: '', additional_costs: '', additional_cost_allocation: 'by_value', notes: '', items: [{ ...EMPTY_LINE }] }); }} 
+              onClick={() => { setDetail(null); setForm({ key: newKey(), store_id: storeId ?? '', supplier_id: '', supplier_invoice_number: '', purchase_date: '', additional_costs: '', additional_cost_allocation: 'by_value', notes: '', items: [{ ...EMPTY_LINE }] }); }}
               className="flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-5 py-2.5 rounded-xl font-bold text-sm transition-all active:scale-95 shadow-sm w-full sm:w-auto"
             >
               <Plus size={18} /> {t('inv.new_purchase', 'Create Purchase Order')}
@@ -207,6 +216,13 @@ export default function Purchases() {
                     {suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
                   </select>
                 </div>
+                <label className={label}>{t('inv.receiving_store', 'Receiving store')}
+                  <select required className={input} value={form.store_id} disabled={!!storeId}
+                    onChange={e => setForm({ ...form, store_id: e.target.value })}>
+                    <option value="">{t('layout.active_store')}</option>
+                    {stores.filter(store => !storeId || store.id === storeId).map(store => <option key={store.id} value={store.id}>{store.name}</option>)}
+                  </select>
+                </label>
                 <div><label className={label}>{t('inv.supplier_invoice', 'Invoice #')}</label><input className={input} value={form.supplier_invoice_number} onChange={(e) => setForm({ ...form, supplier_invoice_number: e.target.value })} placeholder={t('purchases.inv_placeholder')} /></div>
                 <div><label className={label}>{t('inv.date', 'Order Date')}</label><input type="date" className={input} value={form.purchase_date} onChange={(e) => setForm({ ...form, purchase_date: e.target.value })} /></div>
                 <div><label className={label}>{t('inv.additional_costs', 'Shipping / Extra Costs')}</label><input type="number" step="0.01" min="0" className={input} value={form.additional_costs} onChange={(e) => setForm({ ...form, additional_costs: e.target.value })} placeholder="0.00" /></div>
@@ -295,7 +311,7 @@ export default function Purchases() {
                 <h2 className="text-2xl font-black text-white">{detail.purchase_number}</h2>
                 <span className={`px-3 py-1 text-[10px] font-black uppercase rounded-full border ${STATUS_STYLE[detail.status]}`}>{t(`inv.status_${detail.status}`, detail.status.replace(/_/g, ' '))}</span>
               </div>
-              <p className="text-gray-400 text-sm mt-1">{detail.supplier_name} {detail.supplier_invoice_number ? `· Invoice: ${detail.supplier_invoice_number}` : ''} · {String(detail.purchase_date).slice(0, 10)}</p>
+              <p className="text-gray-400 text-sm mt-1">{detail.store_name} · {detail.supplier_name} {detail.supplier_invoice_number ? `· Invoice: ${detail.supplier_invoice_number}` : ''} · {String(detail.purchase_date).slice(0, 10)}</p>
             </div>
             
             <div className="flex flex-wrap gap-2">
@@ -424,7 +440,7 @@ export default function Purchases() {
                     return (
                       <tr key={r.id} onClick={() => open(r.id)} className="hover:bg-blue-50/50 cursor-pointer transition-colors group">
                         <td className="p-4 font-bold text-gray-900">{r.purchase_number}</td>
-                        <td className="p-4 font-medium text-gray-800">{r.supplier_name}</td>
+                        <td className="p-4 font-medium text-gray-800">{r.supplier_name}<div className="text-xs text-gray-500">{r.store_name}</div></td>
                         <td className="p-4 text-gray-500 font-mono text-xs">{r.supplier_invoice_number || '—'}</td>
                         <td className="p-4 text-gray-600">{String(r.purchase_date).slice(0, 10)}</td>
                         <td className="p-4">
