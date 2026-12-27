@@ -1,0 +1,85 @@
+import { expect, it, vi } from 'vitest';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { StrictMode, useState } from 'react';
+import { LanguageProvider } from '../src/context/LanguageProvider';
+import { AdminDataContext } from '../src/context/AdminDataContext';
+import AdminAdvances from '../src/pages/admin/AdminAdvances';
+import ManageProducts from '../src/pages/admin/ManageProducts';
+import CustomerSearchInput from '../src/components/CustomerSearchInput';
+import { ReceiptContent } from '../src/components/ReceiptModal';
+import { safeCsvCell } from '../src/utils/csv';
+import { importResult } from '../src/utils/importResult';
+import api from '../src/api/axios';
+
+function Lookup() {
+  const [phone, setPhone] = useState('');
+  return <>
+    <CustomerSearchInput value={phone} onPhoneChange={setPhone} placeholder="Buyer" />
+    <button onClick={() => setPhone('0000000000')}>Recent</button>
+    <button onClick={() => setPhone('')}>Clear</button>
+  </>;
+}
+
+it('discards old search matches and reflects externally selected and cleared phone numbers', async () => {
+  vi.spyOn(api,'get').mockResolvedValue({data:{data:[{ id:1, phone_number:'0000000000', first_name:'Sample', last_name:'Buyer' }]}});
+  render(<LanguageProvider><Lookup /></LanguageProvider>);
+  const box = screen.getByPlaceholderText('Buyer');
+  fireEvent.change(box,{target:{value:'Sam'}});
+  await screen.findByText('Sample Buyer');
+  fireEvent.change(box,{target:{value:'S'}});
+  expect(screen.queryByText('Sample Buyer')).toBeNull();
+  fireEvent.click(screen.getByText('Recent'));
+  expect(box.value).toBe('0000000000');
+  fireEvent.click(screen.getByText('Clear'));
+  expect(box.value).toBe('');
+});
+
+it('loads payroll once during StrictMode remount and refreshes only on request', async () => {
+  const get = vi.spyOn(api,'get').mockResolvedValue({data:{data:{items:[]}}});
+  render(<StrictMode><LanguageProvider><AdminAdvances /></LanguageProvider></StrictMode>);
+  const calls = () => get.mock.calls.filter(([url])=>url==='/advances/salary').length;
+  await waitFor(()=>expect(calls()).toBe(1));
+  fireEvent.click(screen.getByRole('button',{name:/^refresh$/i}));
+  await waitFor(()=>expect(calls()).toBe(2));
+});
+
+it('shows a stable placeholder when a receipt has no ticket identifier', () => {
+  const receipt = <ReceiptContent transaction={{amount:10,created_at:'2026-12-26'}}
+    settings={{show_ticket_id:true}} t={key=>key} />;
+  const view = render(receipt);
+  expect(screen.getByText('#—')).toBeTruthy();
+  view.rerender(receipt);
+  expect(screen.getByText('#—')).toBeTruthy();
+});
+
+it('passes the delivery reference through the real upload form and respects cancel', async () => {
+  vi.spyOn(api,'get').mockResolvedValue({data:{data:[]}});
+  const post = vi.spyOn(api,'post').mockResolvedValue({data:{message:'Accepted 1, skipped 0, rejected 0.'}});
+  const prompt = vi.spyOn(window,'prompt').mockReturnValueOnce(null).mockReturnValueOnce('  store-2026-1 ');
+  const alert = vi.spyOn(window,'alert').mockImplementation(()=>{});
+  const refreshAdminData = vi.fn();
+  const {container} = render(<MemoryRouter><LanguageProvider>
+    <AdminDataContext.Provider value={{adminData:{},refreshAdminData}}>
+      <ManageProducts />
+    </AdminDataContext.Provider>
+  </LanguageProvider></MemoryRouter>);
+  const file = new File(['Name,Stock\nCable,1'],'sample.csv');
+  const select = () => fireEvent.change(container.querySelector('input[type=file]'),{target:{files:[file]}});
+  select();
+  expect(post).not.toHaveBeenCalled();
+  select();
+  await waitFor(()=>expect(refreshAdminData).toHaveBeenCalledOnce());
+  expect(prompt).toHaveBeenCalledTimes(2);
+  expect(post.mock.calls[0][0]).toBe('/products/bulk-upload');
+  expect(post.mock.calls[0][1].get('delivery_reference')).toBe('store-2026-1');
+  expect(alert).toHaveBeenCalledWith('Accepted 1, skipped 0, rejected 0.');
+});
+
+it('guards customer CSV text and renders rejected batch totals', () => {
+  expect(safeCsvCell('  =1+2')).toBe('"\'=1+2"');
+  expect(safeCsvCell('00123')).toBe('"\'00123"');
+  expect(safeCsvCell('Buyer; "A"')).toBe('"Buyer; ""A"""');
+  expect(importResult({ message:'Invalid Stock.',accepted:0,skipped:1,rejected:2 }))
+    .toBe('Invalid Stock. Accepted 0, skipped 1, rejected 2.');
+});

@@ -1,0 +1,32 @@
+name: POS checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  client:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Lint
+        run: npm run lint -- --max-warnings=0
+      - run: npm test -- --run
+      - name: Build client
+        run: npm run build
+      - name: Build release only with an approved API origin
+        if: vars.POS_APPROVED_API_ORIGIN != ''
+        env:
+          VITE_API_URL: ${{ vars.VITE_API_URL }}
+          POS_APPROVED_API_ORIGIN: ${{ vars.POS_APPROVED_API_ORIGIN }}
+        run: npm run build:release
+      - uses: actions/upload-artifact@v4
+        if: vars.POS_APPROVED_API_ORIGIN != ''
+        with:
+          name: pos-${{ github.sha }}
+          path: dist
+          if-no-files-found: error
+          retention-days: 7

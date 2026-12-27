@@ -1,0 +1,34 @@
+# Dependencies
+node_modules/
+
+# Vite build output
+dist/
+dist-ssr/
+*.local
+
+# Environment variables (keep .env.example tracked)
+.env
+.env.*
+!.env.example
+
+# Deployment & Cloudflare / Vercel caches
+.vercel/
+.wrangler/
+.cloudflare/
+
+# Logs
+*.log
+npm-debug.log*
+
+# Local scratch & backup files
+server.jsclear
+src/components/ccc
+src/components/*15
+
+# OS & Editor files
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.swp
