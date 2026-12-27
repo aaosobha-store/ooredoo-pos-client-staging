@@ -10,10 +10,17 @@ import {
   History, Tags, Database, CheckCircle2, PlusCircle
 } from 'lucide-react';
 import { printLabels } from '../../utils/barcodePrint';
+import { useAuth } from '../../hooks/useAuth';
+import StoreCatalog from './StoreCatalog';
 
 const EMPTY_LIST = [];
 
 export default function ManageProducts() {
+  const { user } = useAuth();
+  return user?.storeId ? <StoreCatalog /> : <GlobalProducts />;
+}
+
+function GlobalProducts() {
   const { adminData, isPreloading, refreshAdminData } = useAdminData();
   const { t } = useLanguage();
   const products = adminData.products || EMPTY_LIST;

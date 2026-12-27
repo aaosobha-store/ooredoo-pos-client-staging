@@ -30,7 +30,7 @@ export default function Layout() {
     setStoreSwitchPending(true);
     setStoreSwitchError('');
     try {
-      await switchStore(Number(event.target.value));
+      await switchStore(event.target.value === '' ? null : Number(event.target.value));
     } catch (error) {
       setStoreSwitchError(error.response?.data?.message || t('common.action_failed'));
       setStoreSwitchPending(false);
@@ -249,11 +249,12 @@ export default function Layout() {
               </div>
 
               {/* User Profile Pill */}
-              {!user?.isSuperuser && user?.memberships?.length > 1 ? (
+              {(user?.isSuperuser ? user?.memberships?.length > 0 : user?.memberships?.length > 1) ? (
                 <div>
                   <select aria-label={t('layout.active_store')} value={user.storeId ?? ''}
                     disabled={storeSwitchPending} onChange={changeStore}
                     className="max-w-40 rounded bg-red-700 px-2 py-1 text-sm text-white">
+                    {user.isSuperuser && <option value="">{t('layout.all_stores')}</option>}
                     {user.memberships.map(store => <option key={store.id} value={store.id}>{store.name}</option>)}
                   </select>
                   {storeSwitchError && <div role="alert" className="text-xs text-white">{storeSwitchError}</div>}

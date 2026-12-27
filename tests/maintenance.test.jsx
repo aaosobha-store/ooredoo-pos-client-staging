@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { StrictMode, useState } from 'react';
 import { LanguageProvider } from '../src/context/LanguageProvider';
 import { AdminDataContext } from '../src/context/AdminDataContext';
+import { AuthContext } from '../src/context/authState';
 import AdminAdvances from '../src/pages/admin/AdminAdvances';
 import ManageProducts from '../src/pages/admin/ManageProducts';
 import CustomerSearchInput from '../src/components/CustomerSearchInput';
@@ -60,9 +61,11 @@ it('passes the delivery reference through the real upload form and respects canc
   const alert = vi.spyOn(window,'alert').mockImplementation(()=>{});
   const refreshAdminData = vi.fn();
   const {container} = render(<MemoryRouter><LanguageProvider>
+    <AuthContext.Provider value={{user:{isSuperuser:true,storeId:null}}}>
     <AdminDataContext.Provider value={{adminData:{},refreshAdminData}}>
       <ManageProducts />
     </AdminDataContext.Provider>
+    </AuthContext.Provider>
   </LanguageProvider></MemoryRouter>);
   const file = new File(['Name,Stock\nCable,1'],'sample.csv');
   const select = () => fireEvent.change(container.querySelector('input[type=file]'),{target:{files:[file]}});
@@ -74,6 +77,26 @@ it('passes the delivery reference through the real upload form and respects canc
   expect(post.mock.calls[0][0]).toBe('/products/bulk-upload');
   expect(post.mock.calls[0][1].get('delivery_reference')).toBe('store-2026-1');
   expect(alert).toHaveBeenCalledWith('Accepted 1, skipped 0, rejected 0.');
+});
+
+it('edits a store listing without writing the shared product or resending an unchanged stock count', async () => {
+  const product = {id:7,name:'Cable',sku:'CABLE',price:125,real_price:80,commission_amount:5,stock_quantity:3,is_active:true};
+  const refreshAdminData = vi.fn();
+  const put = vi.spyOn(api,'put').mockResolvedValue({data:{data:product}});
+  render(<MemoryRouter><LanguageProvider>
+    <AuthContext.Provider value={{user:{storeId:2,storeName:'Shop B'}}}>
+      <AdminDataContext.Provider value={{adminData:{products:[product]},refreshAdminData}}>
+        <ManageProducts />
+      </AdminDataContext.Provider>
+    </AuthContext.Provider>
+  </LanguageProvider></MemoryRouter>);
+  expect(screen.getByRole('heading',{name:/Shop B/})).toBeTruthy();
+  fireEvent.click(screen.getByRole('button',{name:/^edit$/i}));
+  fireEvent.change(screen.getByLabelText('Sale price'),{target:{value:'175'}});
+  fireEvent.click(screen.getByRole('button',{name:/^save$/i}));
+  await waitFor(()=>expect(refreshAdminData).toHaveBeenCalledOnce());
+  expect(put).toHaveBeenCalledWith('/products/7/store-listing',
+    {price:'175',real_price:80,commission_amount:5,is_active:true});
 });
 
 it('guards customer CSV text and renders rejected batch totals', () => {

@@ -159,9 +159,14 @@ export const AuthProvider = ({ children }) => {
     completeLogin,
     logout,
     switchStore: async storeId => {
+      if (storeId === null && user?.isSuperuser) {
+        selectStoreForTab(null);
+        window.location.assign('/admin/dashboard');
+        return;
+      }
       const response = await api.get('/auth/me', { headers: { 'X-Store-Id': storeId } });
       selectStoreForTab(response.data.data.storeId);
-      window.location.assign(response.data.data.role === 'admin' ? '/admin/dashboard' : '/pos');
+      window.location.assign(response.data.data.role === 'admin' ? '/admin/products' : '/pos');
     },
     isLoading,
   };
