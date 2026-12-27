@@ -1,8 +1,8 @@
 import { Navigate, Outlet } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 
-export const ProtectedRoute = ({ requireAdmin = false, requireCashier = false }) => {
-  const { isAuthenticated, isAdmin, isLoading } = useAuth();
+export const ProtectedRoute = ({ requireAdmin = false, requireCashier = false, requireHeadOffice = false, requireStoreAdmin = false }) => {
+  const { isAuthenticated, isAdmin, isLoading, user } = useAuth();
 
   // Show a simple loading state while checking local storage
   if (isLoading) {
@@ -28,6 +28,10 @@ export const ProtectedRoute = ({ requireAdmin = false, requireCashier = false })
   // to the admin dashboard instead.
   if (requireCashier && isAdmin) {
     return <Navigate to="/admin/dashboard" replace />;
+  }
+  if ((requireHeadOffice && (!user?.isSuperuser || user.storeId)) ||
+      (requireStoreAdmin && (!isAdmin || !user?.storeId))) {
+    return <Navigate to={isAdmin ? '/admin/dashboard' : '/pos'} replace />;
   }
 
   // If everything is good, render the child routes (the Outlet)

@@ -166,7 +166,7 @@ export const AuthProvider = ({ children }) => {
       }
       const response = await api.get('/auth/me', { headers: { 'X-Store-Id': storeId } });
       selectStoreForTab(response.data.data.storeId);
-      window.location.assign(response.data.data.role === 'admin' ? '/admin/products' : '/pos');
+      window.location.assign(response.data.data.role === 'admin' ? '/admin/dashboard' : '/pos');
     },
     isLoading,
   };

@@ -7,13 +7,13 @@ import { ProtectedRoute } from './components/ProtectedRoute';
 import Layout from './components/Layout';
 import Login from './pages/Login';
 import POSDashboard from './pages/cashier/POSDashboard';
+import { StoreOverview, StoreStaff, StoreAudit } from './pages/admin/StoreWorkspace';
 
 // Keep checkout and receipt printing available without another route download.
 const AdminDashboard = lazy(() => import('./pages/admin/AdminDashboard'));
 const ManageUsers = lazy(() => import('./pages/admin/ManageUsers'));
 const ManageOffers = lazy(() => import('./pages/admin/ManageOffers'));
 const CashierCustomers = lazy(() => import('./pages/cashier/Customers'));
-const CashierAdvancePanel = lazy(() => import('./components/CashierAdvancePanel'));
 const CashManagement = lazy(() => import('./pages/admin/CashManagement'));
 const DailyReports = lazy(() => import('./pages/admin/DailyReports'));
 const ManageProducts = lazy(() => import('./pages/admin/ManageProducts'));
@@ -21,7 +21,6 @@ const ManageCustomers = lazy(() => import('./pages/admin/ManageCustomers'));
 const AdminAdvances = lazy(() => import('./pages/admin/AdminAdvances'));
 const AdminExpenses = lazy(() => import('./pages/admin/AdminExpenses'));
 const DateRangeReports = lazy(() => import('./pages/admin/DateRangeReports'));
-const CashierDateRangeReport = lazy(() => import('./pages/cashier/CashierDateRangeReport'));
 const AuditLog = lazy(() => import('./pages/admin/AuditLog'));
 const CashierHistory = lazy(() => import('./pages/admin/CashierHistory'));
 const MonthlyTrends = lazy(() => import('./pages/admin/MonthlyTrends'));
@@ -57,17 +56,27 @@ function App() {
                   <Route element={<ProtectedRoute requireCashier={true} />}>
                     <Route path="/pos" element={<POSDashboard />} />
                     <Route path="/cashier/customers" element={<CashierCustomers />} />
-                    <Route path="/cashier/salary" element={<CashierAdvancePanel />} />
-                    <Route path="/cashier/reports/range" element={<CashierDateRangeReport />} />
                   </Route>
 
                   {/* Admin-Only Routes */}
                   <Route element={<ProtectedRoute requireAdmin={true} />}>
-                    <Route path="/admin/dashboard" element={<AdminDashboard />} />
-                    <Route path="/admin/users" element={<ManageUsers />} />
+                    <Route path="/admin/dashboard" element={<StoreOverview />} />
+                    <Route element={<ProtectedRoute requireHeadOffice />}>
+                      <Route path="/admin/stores" element={<StoreOverview key="manage-stores" manage />} />
+                      <Route path="/admin/users" element={<ManageUsers />} />
+                      <Route path="/admin/platform" element={<AdminDashboard />} />
+                    </Route>
+                    <Route element={<ProtectedRoute requireStoreAdmin />}>
+                      <Route path="/admin/staff" element={<StoreStaff />} />
+                      <Route path="/admin/store-audit" element={<StoreAudit />} />
+                    </Route>
                     <Route path="/admin/customers" element={<ManageCustomers />} />
-                    <Route path="/admin/offers" element={<ManageOffers />} />
                     <Route path="/admin/products" element={<ManageProducts />} />
+                    <Route path="/admin/loyalty" element={<LoyaltySettings />} />
+                    <Route path="/admin/purchases" element={<Purchases />} />
+                    <Route path="/admin/stock-management" element={<StockManagement />} />
+                    <Route element={<ProtectedRoute requireHeadOffice />}>
+                    <Route path="/admin/offers" element={<ManageOffers />} />
                     <Route path="/admin/finances" element={<CashManagement />} />
                     <Route path="/admin/advances" element={<AdminAdvances />} />
                     <Route path="/admin/expenses" element={<AdminExpenses />} />
@@ -76,15 +85,13 @@ function App() {
                     <Route path="/admin/reports/trends" element={<MonthlyTrends />} />
                     <Route path="/admin/reports/cashier" element={<CashierHistory />} />
                     <Route path="/admin/audit" element={<AuditLog />} />
-                    <Route path="/admin/loyalty" element={<LoyaltySettings />} />
                     <Route path="/admin/stock" element={<ManageSimStock />} />
                     <Route path="/admin/barcode-settings" element={<BarcodeSettings />} />
                     <Route path="/admin/receipt-settings" element={<ReceiptSettings />} />
                     <Route path="/admin/suppliers" element={<Suppliers />} />
-                    <Route path="/admin/purchases" element={<Purchases />} />
-                    <Route path="/admin/stock-management" element={<StockManagement />} />
                     <Route path="/admin/register-ledger" element={<RegisterLedger />} />
                     <Route path="/admin/customer-validation" element={<CustomerValidation />} />
+                    </Route>
                   </Route>
 
                 </Route>

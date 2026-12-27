@@ -744,52 +744,60 @@ export default function Layout() {
             
             {isAdmin && (
               <div className="flex flex-col gap-1">
-                <div className="px-6 py-2 text-xs font-semibold text-gray-400 uppercase tracking-wider">{t('layout.admin')}</div>
+                <div className="px-6 py-2 text-xs font-semibold text-gray-400 uppercase tracking-wider">{user.isSuperuser && !user.storeId ? 'Head Office' : user.storeName || 'Store administration'}</div>
                 <NavLink to="/admin/dashboard" className={navLinkClass} onClick={closeSidebar}><LayoutDashboard size={18} /> {t('layout.overview')}</NavLink>
-                <NavLink to="/admin/offers" className={navLinkClass} onClick={closeSidebar}><Tags size={18} /> {t('layout.sim_offers')}</NavLink>
-                <NavLink to="/admin/stock" className={navLinkClass} onClick={closeSidebar}>
+                {user.isSuperuser && !user.storeId && <>
+                  <NavLink to="/admin/stores" className={navLinkClass} onClick={closeSidebar}><Warehouse size={18} /> Stores</NavLink>
+                  <NavLink to="/admin/platform" className={navLinkClass} onClick={closeSidebar}><Activity size={18} /> Platform dashboard</NavLink>
+                  <NavLink to="/admin/users" className={navLinkClass} onClick={closeSidebar}><Users size={18} /> {t('layout.manage_users')}</NavLink>
+                </>}
+                {user.storeId && <>
+                  <NavLink to="/admin/staff" className={navLinkClass} onClick={closeSidebar}><Users size={18} /> Cashiers &amp; Staff</NavLink>
+                  <NavLink to="/admin/store-audit" className={navLinkClass} onClick={closeSidebar}><Activity size={18} /> Store audit log</NavLink>
+                </>}
+                {user.isSuperuser && !user.storeId && (<NavLink to="/admin/offers" className={navLinkClass} onClick={closeSidebar}><Tags size={18} /> {t('layout.sim_offers')}</NavLink>)}
+                {user.isSuperuser && !user.storeId && (<NavLink to="/admin/stock" className={navLinkClass} onClick={closeSidebar}>
                   <Layers size={18} /> {t('layout.sim_inventory')}
                   {lowSimStockAlerts.length > 0 && (
                     <span className="ms-auto rounded-full bg-red-600 px-2 py-0.5 text-[10px] font-black text-white">
                       &lt;150
                     </span>
                   )}
-                </NavLink>
+                </NavLink>)}
                 <NavLink to="/admin/products" className={navLinkClass} onClick={closeSidebar}><Package size={18} /> {t('layout.products')}</NavLink>
-                <NavLink to="/admin/barcode-settings" className={navLinkClass} onClick={closeSidebar}><Barcode size={18} /> {t('pos.barcode_printing')}</NavLink>
-                <NavLink to="/admin/receipt-settings" className={navLinkClass} onClick={closeSidebar}><Printer size={18} /> {t('pos.receipt_printing', 'Receipt Printing')}</NavLink>
+                {user.isSuperuser && !user.storeId && (<NavLink to="/admin/barcode-settings" className={navLinkClass} onClick={closeSidebar}><Barcode size={18} /> {t('pos.barcode_printing')}</NavLink>)}
+                {user.isSuperuser && !user.storeId && (<NavLink to="/admin/receipt-settings" className={navLinkClass} onClick={closeSidebar}><Printer size={18} /> {t('pos.receipt_printing', 'Receipt Printing')}</NavLink>)}
                 <NavLink to="/admin/stock-management" className={navLinkClass} onClick={closeSidebar}><Warehouse size={18} /> {t('inv.stock_management')}</NavLink>
                 <NavLink to="/admin/purchases" className={navLinkClass} onClick={closeSidebar}><ClipboardList size={18} /> {t('inv.purchases')}</NavLink>
-                <NavLink to="/admin/suppliers" className={navLinkClass} onClick={closeSidebar}><Truck size={18} /> {t('inv.suppliers')}</NavLink>
-                <NavLink to="/admin/users" className={navLinkClass} onClick={closeSidebar}><Users size={18} /> {t('layout.manage_users')}</NavLink>
+                {user.isSuperuser && !user.storeId && (<NavLink to="/admin/suppliers" className={navLinkClass} onClick={closeSidebar}><Truck size={18} /> {t('inv.suppliers')}</NavLink>)}
                 <NavLink to="/admin/customers" className={navLinkClass} onClick={closeSidebar}><UsersRound size={18} /> {t('layout.customers')}</NavLink>
-                <NavLink to="/admin/customer-validation" className={navLinkClass} onClick={closeSidebar}>
+                {user.isSuperuser && !user.storeId && (<NavLink to="/admin/customer-validation" className={navLinkClass} onClick={closeSidebar}>
                   <UserCheck size={18} /> {t('layout.customer_validation')}
                   {(correction.unreviewedCashierCustomers + correction.pendingCorrections) > 0 && (
                     <span className="ms-auto rounded-full bg-red-600 px-2 py-0.5 text-xs font-black text-white">
                       {correction.unreviewedCashierCustomers + correction.pendingCorrections}
                     </span>
                   )}
-                </NavLink>
-                <NavLink to="/admin/finances" className={navLinkClass} onClick={closeSidebar}><Wallet size={18} /> {t('layout.finances')}</NavLink>
-                <NavLink to="/admin/register-ledger" className={navLinkClass} onClick={closeSidebar}><Landmark size={18} /> {t('layout.register_ledger')}</NavLink>
-                <NavLink to="/admin/advances" className={navLinkClass} onClick={closeSidebar}><HandCoins size={18} /> {t('layout.advances')}</NavLink>
-                <NavLink to="/admin/expenses" className={navLinkClass} onClick={closeSidebar}><Receipt size={18} /> {t('layout.expenses')}</NavLink>
+                </NavLink>)}
+                {user.isSuperuser && !user.storeId && (<NavLink to="/admin/finances" className={navLinkClass} onClick={closeSidebar}><Wallet size={18} /> {t('layout.finances')}</NavLink>)}
+                {user.isSuperuser && !user.storeId && (<NavLink to="/admin/register-ledger" className={navLinkClass} onClick={closeSidebar}><Landmark size={18} /> {t('layout.register_ledger')}</NavLink>)}
+                {user.isSuperuser && !user.storeId && (<NavLink to="/admin/advances" className={navLinkClass} onClick={closeSidebar}><HandCoins size={18} /> {t('layout.advances')}</NavLink>)}
+                {user.isSuperuser && !user.storeId && (<NavLink to="/admin/expenses" className={navLinkClass} onClick={closeSidebar}><Receipt size={18} /> {t('layout.expenses')}</NavLink>)}
                 <NavLink to="/admin/loyalty" className={navLinkClass} onClick={closeSidebar}><Receipt size={18} /> {t('layout.loyalty')}</NavLink>
 
                 <div className="px-6 py-2 mt-4 text-xs font-semibold text-gray-400 uppercase tracking-wider">{t('layout.reports_audits')}</div>
-                <NavLink to="/admin/reports" end className={navLinkClass} onClick={closeSidebar}><FileText size={18} /> {t('layout.daily_reports')}</NavLink>
-                <NavLink to="/admin/reports/range" className={navLinkClass} onClick={closeSidebar}><BarChart3 size={18} /> {t('layout.date_range_reports')}</NavLink>
-                <NavLink to="/admin/reports/trends" className={navLinkClass} onClick={closeSidebar}><TrendingUp size={18} /> {t('layout.trends')}</NavLink>
-                <NavLink to="/admin/reports/cashier" className={navLinkClass} onClick={closeSidebar}>
+                {user.isSuperuser && !user.storeId && (<NavLink to="/admin/reports" end className={navLinkClass} onClick={closeSidebar}><FileText size={18} /> {t('layout.daily_reports')}</NavLink>)}
+                {user.isSuperuser && !user.storeId && (<NavLink to="/admin/reports/range" className={navLinkClass} onClick={closeSidebar}><BarChart3 size={18} /> {t('layout.date_range_reports')}</NavLink>)}
+                {user.isSuperuser && !user.storeId && (<NavLink to="/admin/reports/trends" className={navLinkClass} onClick={closeSidebar}><TrendingUp size={18} /> {t('layout.trends')}</NavLink>)}
+                {user.isSuperuser && !user.storeId && (<NavLink to="/admin/reports/cashier" className={navLinkClass} onClick={closeSidebar}>
                   <History size={18} /> Cashier 360° &amp; Tracker
                   {pendingProductRequests.length > 0 && (
                     <span className="ms-auto rounded-full bg-purple-600 px-2 py-0.5 text-xs font-black text-white">
                       {pendingProductRequests.length}
                     </span>
                   )}
-                </NavLink>
-                <NavLink to="/admin/audit" className={navLinkClass} onClick={closeSidebar}><Activity size={18} /> {t('layout.audit_log')}</NavLink>
+                </NavLink>)}
+                {user.isSuperuser && !user.storeId && (<NavLink to="/admin/audit" className={navLinkClass} onClick={closeSidebar}><Activity size={18} /> {t('layout.audit_log')}</NavLink>)}
               </div>
             )}
 
@@ -803,9 +811,6 @@ export default function Layout() {
                     <span className="ms-auto rounded-full bg-amber-500 px-2 py-0.5 text-xs font-black text-white">{correction.needsCorrection}</span>
                   )}
                 </NavLink>
-                <div className="px-6 py-2 mt-4 text-xs font-semibold text-gray-400 uppercase tracking-wider">{t('layout.my_performance')}</div>
-                <NavLink to="/cashier/salary" className={navLinkClass} onClick={closeSidebar}><Wallet size={18} /> {t('advances.my_salary_page_nav')}</NavLink>
-                <NavLink to="/cashier/reports/range" className={navLinkClass} onClick={closeSidebar}><BarChart3 size={18} /> {t('layout.my_reports')}</NavLink>
               </div>
             )}
 
@@ -862,30 +867,6 @@ export default function Layout() {
                     </span>
                   )}
                 </NavLink>
-                <NavLink
-                  to="/cashier/salary"
-                  onClick={closeSidebar}
-                  className={({ isActive }) =>
-                    `flex flex-col items-center justify-center gap-0.5 py-1 rounded-xl text-[10px] font-bold transition-colors ${
-                      isActive ? 'text-red-600' : 'text-gray-500 hover:text-gray-900'
-                    }`
-                  }
-                >
-                  <Wallet size={20} />
-                  <span className="truncate max-w-[64px]">{t('advances.my_salary_page_nav', 'Salary')}</span>
-                </NavLink>
-                <NavLink
-                  to="/cashier/reports/range"
-                  onClick={closeSidebar}
-                  className={({ isActive }) =>
-                    `flex flex-col items-center justify-center gap-0.5 py-1 rounded-xl text-[10px] font-bold transition-colors ${
-                      isActive ? 'text-red-600' : 'text-gray-500 hover:text-gray-900'
-                    }`
-                  }
-                >
-                  <BarChart3 size={20} />
-                  <span className="truncate max-w-[64px]">{t('layout.my_reports', 'Reports')}</span>
-                </NavLink>
               </>
             ) : (
               <>
@@ -901,7 +882,7 @@ export default function Layout() {
                   <LayoutDashboard size={20} />
                   <span className="truncate max-w-[64px]">{t('layout.overview', 'Home')}</span>
                 </NavLink>
-                <NavLink
+                {user.isSuperuser && !user.storeId && (<NavLink
                   to="/admin/reports/cashier"
                   onClick={closeSidebar}
                   className={({ isActive }) =>
@@ -917,8 +898,8 @@ export default function Layout() {
                       {pendingProductRequests.length}
                     </span>
                   )}
-                </NavLink>
-                <NavLink
+                </NavLink>)}
+                {user.isSuperuser && !user.storeId && (<NavLink
                   to="/admin/reports/range"
                   onClick={closeSidebar}
                   className={({ isActive }) =>
@@ -929,7 +910,7 @@ export default function Layout() {
                 >
                   <BarChart3 size={20} />
                   <span className="truncate max-w-[64px]">{t('layout.date_range_reports', 'Reports')}</span>
-                </NavLink>
+                </NavLink>)}
                 <NavLink
                   to="/admin/stock-management"
                   onClick={closeSidebar}

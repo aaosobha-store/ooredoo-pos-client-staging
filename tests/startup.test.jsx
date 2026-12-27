@@ -6,11 +6,11 @@ import { translations } from '../src/utils/translations';
 
 const ok = data => ({ data: { data }, status: 200 });
 
-function visit(path, role, pending = {}) {
+function visit(path, role, pending = {}, identity = {}) {
   window.history.replaceState({}, '', path);
   localStorage.setItem('accessToken', 'synthetic-token');
   const fixtures = {
-    '/auth/me': { id: 44, full_name: 'Fixture operator', role },
+    '/auth/me': { id: 44, full_name: 'Fixture operator', role, ...identity },
     '/sessions?status=open': [{ id: 8, opening_cash: 100 }],
     '/sessions/8/totals': { sales_cash: 330 },
     '/card-payments/me': { total: 247 },
@@ -48,8 +48,8 @@ it('preserves the cashier guard when a deferred admin report is opened directly'
   expect(api.get).not.toHaveBeenCalledWith('/users');
 });
 
-it('loads the requested report on a direct administrator navigation', async () => {
-  visit('/admin/reports/range', 'admin');
+it('loads the requested report on a direct Head Office navigation', async () => {
+  visit('/admin/reports/range', 'admin', {}, { isSuperuser: true });
   await screen.findByRole('heading', { name: translations.en['range.title'] }, { timeout: 4000 });
   expect(window.location.pathname).toBe('/admin/reports/range');
   expect(api.get).not.toHaveBeenCalledWith('/sessions?status=open');

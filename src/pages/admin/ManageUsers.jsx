@@ -3,9 +3,9 @@ import api from '../../api/axios';
 import { useAdminData } from '../../context/AdminDataContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { 
-  Users, Plus, Pencil, Trash2, X, RefreshCw, Eye, EyeOff, 
+  Users, Pencil, Trash2, X, RefreshCw, Eye, EyeOff,
   ShieldAlert, ShieldOff, Search, UserCog, UserCheck, ShieldCheck,
-  Building2, KeyRound
+  Building2
 } from 'lucide-react';
 
 const WEEKDAYS = [
@@ -57,13 +57,9 @@ export default function ManageUsers() {
   const [loadedStores, setStores] = useState([]);
   const stores = adminData.stores?.length ? adminData.stores : loadedStores;
   const [searchTerm, setSearchTerm] = useState('');
-  const [isAdding, setIsAdding] = useState(false);
   const [editingUser, setEditingUser] = useState(null);
+  const [membershipUser, setMembershipUser] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
-
-  const [formData, setFormData] = useState({ 
-    full_name: '', username: '', password: '', phone: '', mfa_sms_required: false, mfa_totp_required: false, role: 'cashier', store_id: '', work_start_time: '08:00', days_off: '' 
-  });
 
   useEffect(() => {
     if (!adminData.stores?.length) {
@@ -93,26 +89,6 @@ export default function ManageUsers() {
     );
   }, [users, searchTerm]);
 
-  const handleInputChange = (e) => setFormData({ ...formData, [e.target.name]: e.target.value });
-
-  const handleAddSubmit = async (e) => {
-    e.preventDefault();
-    setIsSubmitting(true);
-    try {
-      await api.post('/users', {
-        ...formData,
-        store_id: formData.store_id ? Number(formData.store_id) : null
-      });
-      setFormData({ full_name: '', username: '', password: '', phone: '', mfa_sms_required: false, mfa_totp_required: false, role: 'cashier', store_id: '', work_start_time: '08:00', days_off: '' });
-      setIsAdding(false);
-      await refreshAdminData();
-    } catch (err) {
-      alert(err.response?.data?.message || t('common.action_failed'));
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
   const handleEditSubmit = async (e, updatedData) => {
     e.preventDefault();
     setIsSubmitting(true);
@@ -123,7 +99,6 @@ export default function ManageUsers() {
         phone: updatedData.phone,
         mfa_sms_required: updatedData.mfa_sms_required,
         mfa_totp_required: updatedData.mfa_totp_required,
-        store_id: updatedData.store_id ? Number(updatedData.store_id) : null,
         work_start_time: updatedData.work_start_time || '08:00',
         days_off: updatedData.days_off ?? '',
         password: updatedData.password || undefined 
@@ -171,13 +146,6 @@ export default function ManageUsers() {
           </h1>
           <p className="text-sm text-gray-500 font-medium mt-1">{t('users.subtitle')}</p>
         </div>
-        <button 
-          onClick={() => setIsAdding(!isAdding)} 
-          className="bg-blue-600 text-white px-5 py-2.5 rounded-xl font-bold hover:bg-blue-700 flex items-center justify-center gap-2 shadow-sm transition-all active:scale-95 w-full sm:w-auto"
-        >
-          {isAdding ? <X size={18}/> : <Plus size={18}/>} 
-          {isAdding ? t('common.cancel') : t('manage.add_user', 'Add New User')}
-        </button>
       </div>
 
       {/* KPI DASHBOARD */}
@@ -224,88 +192,6 @@ export default function ManageUsers() {
         </div>
       </div>
 
-      {/* ADD USER FORM */}
-      {isAdding && (
-         <div className="bg-white p-6 rounded-3xl shadow-xl border border-blue-200 animate-in fade-in slide-in-from-top-4 duration-300">
-           <h2 className="text-lg font-black text-gray-900 mb-6 border-b border-gray-100 pb-3">{t('manage.create_account', 'Create User Account')}</h2>
-           <form onSubmit={handleAddSubmit} className="space-y-8">
-             
-             {/* Profile Section */}
-             <div>
-               <h3 className="text-sm font-bold text-gray-400 uppercase tracking-wider mb-4 border-b border-gray-100 pb-2">{t('users.profile_details')}</h3>
-               <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-                 <div className="md:col-span-2">
-                   <label className={labelCls}>{t('manage.full_name')} *</label>
-                   <input required name="full_name" value={formData.full_name} onChange={handleInputChange} className={inputCls} placeholder={t('users.name_example')} />
-                 </div>
-                 <div>
-                   <label className={labelCls}>{t('manage.phone')}</label>
-                   <input required={formData.mfa_sms_required} type="tel" dir="ltr" name="phone" value={formData.phone} onChange={handleInputChange} placeholder="0555 12 34 56" className={inputCls} />
-                 </div>
-               </div>
-             </div>
-
-             {/* Role & Access Section */}
-             <div>
-               <h3 className="text-sm font-bold text-gray-400 uppercase tracking-wider mb-4 border-b border-gray-100 pb-2">{t('users.role_assignment')}</h3>
-               <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                 <div>
-                    <label className={labelCls}>{t('manage.role')} *</label>
-                    <div className="relative">
-                      <div className="pointer-events-none absolute inset-y-0 start-0 flex items-center pl-4 rtl:pr-4"><UserCog size={16} className="text-gray-400"/></div>
-                      <select required name="role" value={formData.role} onChange={handleInputChange} className={`${inputCls} pl-10 rtl:pr-10`}>
-                        <option value="cashier">{t('reports.cashier')}</option>
-                        <option value="admin">{t('users.sys_admin')}</option>
-                      </select>
-                    </div>
-                 </div>
-                 <div>
-                    <label className={labelCls}>{t('manage.assigned_store')}</label>
-                    <div className="relative">
-                      <div className="pointer-events-none absolute inset-y-0 start-0 flex items-center pl-4 rtl:pr-4"><Building2 size={16} className="text-gray-400"/></div>
-                      <select required={formData.role === 'cashier'} name="store_id" value={formData.store_id} onChange={handleInputChange} className={`${inputCls} pl-10 rtl:pr-10 disabled:bg-gray-100 disabled:opacity-70`} disabled={formData.role === 'admin'}>
-                        <option value="">{t('users.select_store')}</option>
-                        {stores.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
-                      </select>
-                    </div>
-                 </div>
-               </div>
-             </div>
-
-             {/* Security Section */}
-             <div>
-               <h3 className="text-sm font-bold text-gray-400 uppercase tracking-wider mb-4 border-b border-gray-100 pb-2">{t('users.credentials_security')}</h3>
-               <div className="grid grid-cols-1 md:grid-cols-2 gap-5 mb-5">
-                 <div>
-                   <label className={labelCls}>{t('manage.username')} *</label>
-                   <input required name="username" value={formData.username} onChange={handleInputChange} className={`${inputCls} font-mono`} placeholder="login_username" />
-                 </div>
-                 <div>
-                   <label className={labelCls}>{t('manage.password')} *</label>
-                   <div className="relative">
-                     <div className="pointer-events-none absolute inset-y-0 start-0 flex items-center pl-4 rtl:pr-4"><KeyRound size={16} className="text-gray-400"/></div>
-                     <input required type="password" name="password" value={formData.password} onChange={handleInputChange} className={`${inputCls} pl-10 rtl:pr-10 font-mono`} placeholder={t('users.temp_password')} />
-                   </div>
-                 </div>
-               </div>
-               
-               <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                 <Toggle checked={formData.mfa_sms_required} onChange={(on) => setFormData({ ...formData, mfa_sms_required: on })} label={t('manage.mfa_sms_toggle', 'Require SMS MFA')} hint={t('manage.mfa_sms_hint', 'User must verify via text message.')} />
-                 <Toggle checked={formData.mfa_totp_required} onChange={(on) => setFormData({ ...formData, mfa_totp_required: on })} label={t('manage.mfa_totp_toggle', 'Require App MFA')} hint={t('manage.mfa_totp_hint', 'User must verify via Authenticator app.')} />
-               </div>
-             </div>
-
-             <div className="flex justify-end gap-3 pt-4 border-t border-gray-100">
-               <button type="button" onClick={() => setIsAdding(false)} className="px-6 py-3 text-sm font-bold text-gray-700 bg-white border border-gray-300 rounded-xl hover:bg-gray-50 transition-colors shadow-sm">{t('common.cancel')}</button>
-               <button type="submit" disabled={isSubmitting} className="bg-blue-600 hover:bg-blue-700 text-white px-8 py-3 rounded-xl font-bold transition-all active:scale-95 shadow-sm flex items-center gap-2">
-                 {isSubmitting && <RefreshCw size={16} className="animate-spin" />}
-                 {t('common.save')}
-               </button>
-             </div>
-           </form>
-         </div>
-      )}
-
       {/* USER DIRECTORY TABLE */}
       <div className="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden">
         <div className="overflow-x-auto">
@@ -349,10 +235,11 @@ export default function ManageUsers() {
                     <td className="p-4">
                       <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-[10px] font-black uppercase tracking-wider rounded-full border ${u.role === 'admin' ? 'bg-purple-50 text-purple-700 border-purple-200' : 'bg-blue-50 text-blue-700 border-blue-200'}`}>
                         {u.role === 'admin' ? <UserCog size={12}/> : <UserCheck size={12}/>}
-                        {u.role}
+                        {u.is_superuser ? 'Super Admin' : 'Store staff'}
                       </span>
                     </td>
-                    <td className="p-4 text-sm font-medium text-gray-600">{u.store_name || '—'}</td>
+                    <td className="p-4 text-sm font-medium text-gray-600">{u.is_superuser ? 'All Stores' :
+                      u.memberships?.map(m => m.name + ' · ' + (m.role === 'admin' ? 'Store Admin' : 'Cashier')).join(', ') || 'Unassigned'}</td>
                     <td className="p-4 text-center">
                       <span className={`px-2.5 py-1 text-[10px] font-black uppercase tracking-wider rounded-full border ${u.is_active ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-gray-100 text-gray-500 border-gray-200'}`}>
                         {u.is_active ? t('common.active') : t('common.inactive')}
@@ -360,6 +247,7 @@ export default function ManageUsers() {
                     </td>
                     <td className="p-4 text-end">
                       <div className="flex justify-end gap-1">
+                        {!u.is_superuser && <button onClick={() => setMembershipUser(u)} className="p-2 text-blue-700" title="Store memberships"><Building2 size={16} /></button>}
                         <button onClick={() => setEditingUser(u)} className="p-2 text-blue-600 hover:bg-blue-100 rounded-lg transition-colors" title={t('manage.edit_profile')}><Pencil size={16}/></button>
                         {u.is_active && u.totp_enrolled && (
                           <button onClick={() => promptResetMfa(u)} className="p-2 text-amber-600 hover:bg-amber-100 rounded-lg transition-colors" title={t('manage.mfa_reset', 'Reset MFA')}>
@@ -381,14 +269,43 @@ export default function ManageUsers() {
         </div>
       </div>
 
-      {editingUser && <EditUserModal user={editingUser} stores={stores} onClose={() => setEditingUser(null)} onSubmit={handleEditSubmit} submitting={isSubmitting} t={t} />}
+      {editingUser && <EditUserModal user={editingUser} onClose={() => setEditingUser(null)} onSubmit={handleEditSubmit} submitting={isSubmitting} t={t} />}
+      {membershipUser && <form className="space-y-3 rounded-xl border bg-white p-4" onSubmit={async event => {
+        event.preventDefault();
+        const values = new FormData(event.currentTarget);
+        const role = values.get('role');
+        if (!window.confirm('Change store access for ' + membershipUser.full_name + '? This will sign them out.')) return;
+        const url = '/stores/' + values.get('store') + '/memberships/' + membershipUser.id;
+        setIsSubmitting(true);
+        try {
+          if (role === 'remove') await api.delete(url);
+          else await api.put(url, { role });
+          await refreshAdminData();
+          setMembershipUser(null);
+        } catch (err) {
+          alert(err.response?.data?.message || t('common.action_failed'));
+        } finally {
+          setIsSubmitting(false);
+        }
+      }}>
+        <h2 className="font-bold">Store memberships · {membershipUser.full_name}</h2>
+        <label className="block">Store<select className={inputCls} name="store" required>
+          <option value="">Choose a store</option>
+          {stores.map(store => <option key={store.id} value={store.id}>{store.name}</option>)}
+        </select></label>
+        <label className="block">Access<select className={inputCls} name="role">
+          <option value="cashier">Cashier</option><option value="admin">Store Admin</option><option value="remove">Remove membership</option>
+        </select></label>
+        <button className="rounded-lg bg-blue-700 px-4 py-2 text-white" disabled={isSubmitting}>Save membership</button>
+        <button type="button" className="ms-3" onClick={() => setMembershipUser(null)}>Cancel</button>
+      </form>}
     </div>
   );
 }
 
-function EditUserModal({ user, stores, onClose, onSubmit, submitting, t }) {
+function EditUserModal({ user, onClose, onSubmit, submitting, t }) {
   const [formData, setFormData] = useState({ 
-    full_name: user.full_name, username: user.username, phone: user.phone || '', mfa_sms_required: !!user.mfa_sms_required, mfa_totp_required: !!user.mfa_totp_required, store_id: user.store_id || '', work_start_time: user.work_start_time || '08:00', days_off: user.days_off || '', password: '' 
+    full_name: user.full_name, username: user.username, phone: user.phone || '', mfa_sms_required: !!user.mfa_sms_required, mfa_totp_required: !!user.mfa_totp_required, work_start_time: user.work_start_time || '08:00', days_off: user.days_off || '', password: ''
   });
   const selectedDaysOff = parseDaysOffList(formData.days_off);
   const toggleDayOff = (val) => {
@@ -419,14 +336,6 @@ function EditUserModal({ user, stores, onClose, onSubmit, submitting, t }) {
               <div><label className={labelCls}>{t('manage.username')}</label><input required name="username" value={formData.username} onChange={handleChange} className={`${inputCls} font-mono bg-gray-50`} /></div>
               <div><label className={labelCls}>{t('manage.phone')}</label><input required={formData.mfa_sms_required} type="tel" dir="ltr" name="phone" value={formData.phone} onChange={handleChange} placeholder="0555 12 34 56" className={inputCls} /></div>
               
-              <div className="md:col-span-2">
-                <label className={labelCls}>{t('manage.assigned_store')}</label>
-                <select required={user.role === 'cashier'} name="store_id" value={formData.store_id} onChange={handleChange} className={`${inputCls} disabled:bg-gray-100 disabled:opacity-70`} disabled={user.role === 'admin'}>
-                  <option value="">-- {t('common.choose')} --</option>
-                  {stores.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
-                </select>
-                {user.role === 'admin' && <p className="text-[10px] text-gray-500 mt-1 uppercase font-bold tracking-wider">Admins have global access.</p>}
-              </div>
               {user.role === 'cashier' && (
                 <>
                   <div>
