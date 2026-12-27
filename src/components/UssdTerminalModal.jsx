@@ -686,7 +686,12 @@ export default function UssdTerminalModal({
                   {promptText}
                 </div>
               )}
-              {options.length > 0 ? (
+              {promptType === 'pin' ? (
+                <button type="button" onClick={() => sendUssdRequest('')}
+                  className="rounded-lg bg-red-600 px-4 py-3 font-bold text-white">
+                  {t('ussd.submit_response')}
+                </button>
+              ) : options.length > 0 ? (
                 <div className="flex flex-col space-y-2">
                   {options.map((opt, i) => (
                     <button
