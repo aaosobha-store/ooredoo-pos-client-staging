@@ -20,6 +20,20 @@ let refreshAbort;
 
 export const operatorVersionKey = 'pos_operator_version';
 const version = () => localStorage.getItem(operatorVersionKey);
+const storeSelectionKey = 'pos_store_selection';
+export function selectStoreForTab(storeId) {
+  if (storeId == null) sessionStorage.removeItem(storeSelectionKey);
+  else sessionStorage.setItem(storeSelectionKey, JSON.stringify({ operator: version(), storeId }));
+}
+
+function selectedStoreForOperator() {
+  try {
+    const selected = JSON.parse(sessionStorage.getItem(storeSelectionKey));
+    return selected?.operator === version() ? selected.storeId : null;
+  } catch {
+    return null;
+  }
+}
 let tabVersion = typeof localStorage === 'undefined' ? null : version();
 export function bindOperatorTab() {
   tabVersion = version();
@@ -88,6 +102,8 @@ api.interceptors.request.use(
     if (token && (!operatorChanged() || !sessionCall)) {
       config.headers.Authorization = `Bearer ${token}`;
     }
+    const storeId = !sessionCall && selectedStoreForOperator();
+    if (storeId && config.headers['X-Store-Id'] === undefined) config.headers['X-Store-Id'] = storeId;
     return config;
   },
   (error) => Promise.reject(error)

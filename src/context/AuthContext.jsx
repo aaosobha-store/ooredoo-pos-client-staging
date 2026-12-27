@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import api, { bindOperatorTab, changeOperator, operatorChanged, operatorVersionKey, publishOperatorChange, refreshAccessToken } from '../api/axios';
+import api, { bindOperatorTab, changeOperator, operatorChanged, operatorVersionKey, publishOperatorChange, refreshAccessToken, selectStoreForTab } from '../api/axios';
 
 import { AuthContext } from './authState';
 
@@ -51,7 +51,11 @@ export const AuthProvider = ({ children }) => {
           setIsLoading(false);
           return;
         }
-        const response = await api.get('/auth/me');
+        const response = await api.get('/auth/me').catch(error => {
+          if (!['STORE_ACCESS_DENIED', 'OPEN_REGISTER_OTHER_STORE'].includes(error.response?.data?.code)) throw error;
+          selectStoreForTab(null);
+          return api.get('/auth/me');
+        });
         if (active && !operatorChanged()) setUser(normalizeUser(response.data.data));
       } catch {
         if (!active || operatorChanged()) return;
@@ -79,6 +83,7 @@ export const AuthProvider = ({ children }) => {
     localStorage.removeItem('refreshToken');
     const normalized = normalizeUser(userData);
     setUser(normalized);
+    api.get('/auth/me').then(result => setUser(normalizeUser(result.data.data))).catch(() => {});
     return normalized;
   };
 
@@ -153,6 +158,11 @@ export const AuthProvider = ({ children }) => {
     verifyTotp,
     completeLogin,
     logout,
+    switchStore: async storeId => {
+      const response = await api.get('/auth/me', { headers: { 'X-Store-Id': storeId } });
+      selectStoreForTab(response.data.data.storeId);
+      window.location.assign(response.data.data.role === 'admin' ? '/admin/dashboard' : '/pos');
+    },
     isLoading,
   };
 

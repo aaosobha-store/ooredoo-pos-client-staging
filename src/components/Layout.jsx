@@ -17,12 +17,25 @@ import { useCorrectionAlerts, notifyCorrectionsChanged } from '../hooks/useCorre
 const formatDZD = (n) => new Intl.NumberFormat('fr-DZ', { style: 'currency', currency: 'DZD', maximumFractionDigits: 0 }).format(n || 0);
 
 export default function Layout() {
-  const { user, isAdmin, isCashier, logout } = useAuth();
+  const { user, isAdmin, isCashier, logout, switchStore } = useAuth();
   const { language, setLanguage, t } = useLanguage();
   const navigate = useNavigate();
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [isLangOpen, setIsLangOpen] = useState(false);
   const [isNotifOpen, setIsNotifOpen] = useState(false);
+  const [storeSwitchPending, setStoreSwitchPending] = useState(false);
+  const [storeSwitchError, setStoreSwitchError] = useState('');
+
+  const changeStore = async event => {
+    setStoreSwitchPending(true);
+    setStoreSwitchError('');
+    try {
+      await switchStore(Number(event.target.value));
+    } catch (error) {
+      setStoreSwitchError(error.response?.data?.message || t('common.action_failed'));
+      setStoreSwitchPending(false);
+    }
+  };
 
   // Admin Polling State for Discount Approvals & New Customer Validations
   const [pendingDiscounts, setPendingDiscounts] = useState([]);
@@ -236,6 +249,16 @@ export default function Layout() {
               </div>
 
               {/* User Profile Pill */}
+              {!user?.isSuperuser && user?.memberships?.length > 1 ? (
+                <div>
+                  <select aria-label={t('layout.active_store')} value={user.storeId ?? ''}
+                    disabled={storeSwitchPending} onChange={changeStore}
+                    className="max-w-40 rounded bg-red-700 px-2 py-1 text-sm text-white">
+                    {user.memberships.map(store => <option key={store.id} value={store.id}>{store.name}</option>)}
+                  </select>
+                  {storeSwitchError && <div role="alert" className="text-xs text-white">{storeSwitchError}</div>}
+                </div>
+              ) : user?.storeName && <span className="text-sm">{user.storeName}</span>}
               <div className="flex items-center gap-2 text-sm font-medium bg-red-700 px-3 py-1.5 rounded-full border border-red-500 shadow-sm">
                 <UserCircle size={18} className="hidden sm:block" />
                 <span className="max-w-[100px] sm:max-w-none truncate">{user?.fullName}</span>
