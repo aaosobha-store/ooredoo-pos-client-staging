@@ -1,5 +1,6 @@
 import { defineConfig, loadEnv } from 'vite';
 import { resolve } from 'node:path';
+import process from 'node:process';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 
@@ -35,7 +36,14 @@ export default defineConfig(({ mode }) => {
     preview: { headers },
     plugins: [react(), tailwindcss(), {
       name: 'pos-static-headers',
+      transformIndexHtml() {
+        return [{ tag: 'meta', attrs: { 'http-equiv': 'Content-Security-Policy',
+          content: headers['Content-Security-Policy'].replace("frame-ancestors 'none'; ", '') }, injectTo: 'head-prepend' }];
+      },
       generateBundle() {
+        this.emitFile({ type: 'asset', fileName: 'release.json', source: JSON.stringify({
+          revision: process.env.RENDER_GIT_COMMIT || null, enhancements: true,
+        }) });
         this.emitFile({ type: 'asset', fileName: '_headers',
           source: '/*\n' + Object.entries(headers).map(([name, value]) => '  ' + name + ': ' + value).join('\n') + '\n' });
       },
