@@ -1,3 +1,4 @@
+import { moneyPost } from '../api/operations';
 import { useState, useEffect } from 'react';
 import api from '../api/axios';
 import { useLanguage } from '../context/LanguageContext';
@@ -151,7 +152,7 @@ export default function CashierAdvancePanel({ sessionId: propSessionId = null, r
 
     try {
       setSubmitting(true);
-      await api.post('/advances', { amount, ...(noteTrim ? { note: noteTrim } : {}) });
+      await moneyPost('/advances', { amount, ...(noteTrim ? { note: noteTrim } : {}) });
       setShowModal(false);
       if (page !== 0) setPage(0); else refreshPanel();
       onChange?.();

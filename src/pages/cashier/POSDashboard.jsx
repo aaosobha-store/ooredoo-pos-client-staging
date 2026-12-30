@@ -1,3 +1,5 @@
+import PendingRecharges from '../../components/PendingRecharges';
+import { canUseGlobalFinance } from '../../utils/capabilities';
 import { scheduleLoad } from '../../hooks/scheduleLoad';
 import { useEffectEvent, useState, useEffect, useRef } from 'react';
 import api from '../../api/axios';
@@ -34,6 +36,7 @@ const emptyNewCustomer = {
 
 export default function POSDashboard() {
   const { user } = useAuth();
+  const globalFinance = canUseGlobalFinance(user);
   const { t } = useLanguage();
   const [refreshLedger, setRefreshLedger] = useState(0);
 
@@ -76,6 +79,18 @@ export default function POSDashboard() {
   const [loyaltySettings, setLoyaltySettings] = useState(null);
   const [cartError, setCartError] = useState('');
   const [isCheckingOutCart, setIsCheckingOutCart] = useState(false);
+
+  useEffect(() => {
+    const shortcut = event => {
+      if (!session || activeModal || finishedSale || isCheckingOutCart || pendingCheckout || event.repeat || event.altKey || event.ctrlKey || event.metaKey) return;
+      if (event.key === 'F2' || event.key === 'F3') {
+        event.preventDefault();
+        setActiveModal(event.key === 'F2' ? 'accessory' : 'sim');
+      }
+    };
+    document.addEventListener('keydown', shortcut);
+    return () => document.removeEventListener('keydown', shortcut);
+  }, [session, activeModal, finishedSale, isCheckingOutCart, pendingCheckout]);
 
 
   const setPhoneNumber = (value) => {
@@ -146,7 +161,7 @@ export default function POSDashboard() {
       api.get(`/sessions/${sessionId}/totals`)
         .then(res => setTotals(res.data.data))
         .catch(err => console.error('Failed to fetch details', err)),
-      api.get('/card-payments/me')
+      (globalFinance ? api.get('/card-payments/me') : Promise.resolve({ data: { data: { total: 0 } } }))
         .then(res => setCardTotal(res.data.data?.total || 0))
         .catch(() => setCardTotal(0)),
     ]);
@@ -237,6 +252,7 @@ export default function POSDashboard() {
   };
 
   const openModal = (type, meta = null) => {
+    if (!globalFinance && ['debt', 'card', 'expense'].includes(type)) return;
     setActiveModal(type);
     if (meta?.serviceCode) setUssdServiceCode(meta.serviceCode);
     setShowStormOptions(false);
@@ -274,7 +290,8 @@ export default function POSDashboard() {
         }
       }
     }
-    setCartItems((prev) => [...prev, item]);
+    setCartItems(prev => item.pending_recharge_id && prev.some(existing => existing.pending_recharge_id === item.pending_recharge_id)
+      ? prev : [...prev, { ...item, cartItemId: item.cartItemId || crypto.randomUUID() }]);
   };
 
   const handleRemoveCartItem = (cartItemId) => {
@@ -361,6 +378,7 @@ export default function POSDashboard() {
         points_redeemed: totalPts,
         items: itemsToProcess.map((it) => ({
           type: it.type,
+          pending_recharge_id: it.pending_recharge_id,
           offer_id: it.offer_id,
           product_id: it.product_id,
           serial_id: it.serial_id,
@@ -544,6 +562,10 @@ export default function POSDashboard() {
 
   return (
     <div className="space-y-6 relative pb-10">
+      <p className="text-xs text-gray-600">{t('counter.shortcuts')}</p>
+      <PendingRecharges sessionId={session.id} refreshKey={refreshLedger} onRecover={item => {
+        if (!cartItems.some(existing => existing.pending_recharge_id === item.pending_recharge_id)) handleAddToCart(item);
+      }} />
       {pendingCheckout && !isCheckingOutCart && (
         <div role="alert" className="fixed inset-0 z-[200] grid place-items-center bg-black/50">
           <div className="max-w-md rounded-xl bg-white p-6 space-y-3">
@@ -837,30 +859,30 @@ export default function POSDashboard() {
                 <CreditCard size={32} className="mb-3" />
                 <span className="font-bold text-lg">{t('pos.sell_accessory')}</span>
               </button>
-              <button
+              {globalFinance && (<button
                 onClick={() => openModal('debt')}
                 disabled={noOpenSession}
                 className="flex flex-col items-center justify-center p-8 bg-gray-50 hover:bg-gray-100 text-gray-700 rounded-xl border border-gray-200 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <AlertTriangle size={32} className="mb-3" />
                 <span className="font-bold text-lg">{t('pos.record_debt')}</span>
-              </button>
-              <button
+              </button>)}
+              {globalFinance && (<button
                 onClick={() => openModal('card')}
                 disabled={noOpenSession}
                 className="flex flex-col items-center justify-center p-8 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 rounded-xl border border-indigo-200 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <CreditCard size={32} className="mb-3" />
                 <span className="font-bold text-lg">{t('pos.record_card')}</span>
-              </button>
-              <button
+              </button>)}
+              {globalFinance && (<button
                 onClick={() => openModal('expense')}
                 disabled={noOpenSession}
                 className="flex flex-col items-center justify-center p-8 bg-amber-50 hover:bg-amber-100 text-amber-700 rounded-xl border border-amber-200 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <Receipt size={32} className="mb-3" />
                 <span className="font-bold text-lg">{t('pos.record_expense')}</span>
-              </button>
+              </button>)}
               <button
                 onClick={() => openModal('return')}
                 disabled={noOpenSession}

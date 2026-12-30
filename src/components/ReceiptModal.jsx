@@ -366,6 +366,11 @@ export function ReceiptContent({ transaction, settings, t, isPreview = false }) 
 
 export default function ReceiptModal({ transaction, onClose }) {
   const { t } = useLanguage();
+  useEffect(() => {
+    const close = event => { if (event.key === 'Escape') { event.preventDefault(); onClose(); } };
+    document.addEventListener('keydown', close);
+    return () => document.removeEventListener('keydown', close);
+  }, [onClose]);
   const [receiptCfg, setReceiptCfg] = useState(() => getCachedReceiptSettings());
 
   useEffect(() => {

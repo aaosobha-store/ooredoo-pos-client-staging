@@ -1,3 +1,4 @@
+import { setAccessToken } from '../src/api/axios';
 import { afterEach, expect, it, vi } from 'vitest';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import App from '../src/App';
@@ -8,7 +9,7 @@ const ok = data => ({ data: { data }, status: 200 });
 
 function visit(path, role, pending = {}, identity = {}) {
   window.history.replaceState({}, '', path);
-  localStorage.setItem('accessToken', 'synthetic-token');
+  setAccessToken( 'synthetic-token');
   const fixtures = {
     '/auth/me': { id: 44, full_name: 'Fixture operator', role, ...identity },
     '/sessions?status=open': [{ id: 8, opening_cash: 100 }],
@@ -30,7 +31,8 @@ it('loads independent requests together but waits for the catalog and totals bef
   const totals = Promise.withResolvers();
   visit('/pos', 'cashier', { '/products': products.promise, '/sessions/8/totals': totals.promise });
   const sell = translations.en['pos.sell_accessory'];
-  await waitFor(() => expect(api.get).toHaveBeenCalledWith('/card-payments/me'));
+  await waitFor(() => expect(api.get).toHaveBeenCalledWith('/sessions/8/totals'));
+  expect(api.get).not.toHaveBeenCalledWith('/card-payments/me');
   expect(api.get).toHaveBeenCalledWith('/products');
   expect(api.get).toHaveBeenCalledWith('/sessions/8/totals');
   expect(screen.queryByText(sell)).toBeNull();

@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import RouteContent from './RouteContent';
 import { useNavigate, NavLink } from 'react-router-dom';
 import api from '../api/axios';
@@ -38,7 +38,6 @@ export default function Layout() {
   };
 
   // Admin Polling State for Discount Approvals & New Customer Validations
-  const [pendingDiscounts, setPendingDiscounts] = useState([]);
   const [validatingCustomerId, setValidatingCustomerId] = useState(null);
   const [resolvingProdReqId, setResolvingProdReqId] = useState(null);
 
@@ -53,6 +52,7 @@ export default function Layout() {
   const [sendingReplyId, setSendingReplyId] = useState(null);
 
   const correction = useCorrectionAlerts(isAdmin || isCashier);
+  const pendingDiscounts = correction.pendingDiscounts;
 
   const pendingNewCustomers = correction.pendingNewCustomers || [];
   const pendingCorrectionsList = correction.pendingCorrectionsList || [];
@@ -146,28 +146,11 @@ export default function Layout() {
     }
   };
 
-  // Poll every 4 seconds if the user is an Admin
-  useEffect(() => {
-    let interval;
-    if (isAdmin) {
-      const fetchDiscounts = async () => {
-        try {
-          const res = await api.get('/discounts/admin/pending');
-          setPendingDiscounts(res.data.data || []);
-      } catch {
-        // Keep the last successful count during a temporary outage.
-      }
-      };
-      fetchDiscounts();
-      interval = setInterval(fetchDiscounts, 4000);
-    }
-    return () => clearInterval(interval);
-  }, [isAdmin]);
 
   const handleResolveDiscount = async (id, status) => {
     try {
       await api.post(`/discounts/${id}/resolve`, { status });
-      setPendingDiscounts((prev) => prev.filter((r) => r.id !== id));
+      notifyCorrectionsChanged();
     } catch (err) {
       console.error(err);
     }

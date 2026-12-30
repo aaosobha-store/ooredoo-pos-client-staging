@@ -1,8 +1,10 @@
+import { changeOperator } from '../src/api/axios';
 import { afterEach, beforeEach, vi } from 'vitest';
 import { cleanup } from '@testing-library/react';
 
 afterEach(() => {
   cleanup();
+  changeOperator();
   localStorage.clear();
   sessionStorage.clear();
   vi.unstubAllGlobals();

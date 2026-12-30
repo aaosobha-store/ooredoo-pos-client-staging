@@ -1,3 +1,5 @@
+import { useAuth } from '../../hooks/useAuth';
+import { canUseGlobalFinance } from '../../utils/capabilities';
 import { scheduleLoad } from '../../hooks/scheduleLoad';
 import { useState, useCallback, useEffect } from 'react';
 import api from '../../api/axios';
@@ -16,6 +18,8 @@ export default function TransactionLedger({
   onVoidSuccess,
   onReprintReceipt,
 }) {
+  const { user } = useAuth();
+  const canVoid = canUseGlobalFinance(user);
   const [transactions, setTransactions] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const { t } = useLanguage();
@@ -322,12 +326,12 @@ export default function TransactionLedger({
                   <Printer size={11} />
                 </button>
               )}
-              <button
+              {canVoid && (<button
                 onClick={() => promptVoid(txn)}
                 className="text-[10px] font-bold text-red-600 hover:text-white border border-red-200 hover:bg-red-600 px-2 py-0.5 rounded transition-colors"
               >
                 {t('ledger.void')}
-              </button>
+              </button>)}
             </div>
           ) : (
             <span className="text-[10px] font-bold text-red-500 px-2 py-0.5 bg-red-50 rounded mt-1">

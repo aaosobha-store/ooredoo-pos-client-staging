@@ -1,4 +1,6 @@
-import { scheduleLoad } from './scheduleLoad';
+import { visiblePoll } from './visiblePoll';
+import { useAuth } from './useAuth';
+import { canUseGlobalFinance } from '../utils/capabilities';
 import { useState, useEffect, useCallback } from 'react';
 import api from '../api/axios';
 
@@ -8,33 +10,35 @@ export const CORRECTIONS_CHANGED = 'corrections:changed';
 export const notifyCorrectionsChanged = () => window.dispatchEvent(new Event(CORRECTIONS_CHANGED));
 
 /**
- * Polls /customer-validation/alerts (every 6 seconds, and instantly after notifyCorrectionsChanged()).
+ * Polls /customer-validation/alerts (every 30 seconds in visible tabs, and instantly after notifyCorrectionsChanged()).
  *   cashier: needsCorrection · awaitingAdmin · invalidCustomers · myProductRequests
  *   admin:   pendingCorrections · unreviewed · unreviewedCashierCustomers · pendingNewCustomers · pendingCorrectionsList · pendingProductRequests · lowSimStockAlerts
  */
 export function useCorrectionAlerts(enabled = true) {
+  const { user } = useAuth();
+  const allowed = enabled && canUseGlobalFinance(user);
   const [alerts, setAlerts] = useState({});
 
   const refresh = useCallback(async () => {
+    if (!allowed || document.visibilityState === 'hidden') return;
     try {
       const r = await api.get('/customer-validation/alerts');
       setAlerts(r.data.data || {});
     } catch { /* a missed poll is harmless */ }
-  }, []);
+  }, [allowed]);
 
   useEffect(() => {
-    if (!enabled) return undefined;
-    const cancel = scheduleLoad(refresh);
-    const timer = setInterval(refresh, 6000);
+    if (!allowed) return undefined;
+    const cancel = visiblePoll(refresh);
     window.addEventListener(CORRECTIONS_CHANGED, refresh);
     return () => {
       cancel();
-      clearInterval(timer);
       window.removeEventListener(CORRECTIONS_CHANGED, refresh);
     };
-  }, [enabled, refresh]);
+  }, [allowed, refresh]);
 
   return {
+    pendingDiscounts: allowed ? (alerts.pending_discounts || []) : [],
     needsCorrection: alerts.needs_correction || 0,
     awaitingAdmin: alerts.awaiting_admin || 0,
     invalidCustomers: alerts.invalid_customers || [],

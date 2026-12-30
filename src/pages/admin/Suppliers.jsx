@@ -1,3 +1,4 @@
+import { moneyPost } from '../../api/operations';
 import { scheduleLoad } from '../../hooks/scheduleLoad';
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import api from '../../api/axios';
@@ -101,7 +102,7 @@ export default function Suppliers() {
   const savePayment = async (e) => {
     e.preventDefault(); setError(''); setSubmitting(true);
     try {
-      await api.post(`/suppliers/${selected.id}/payments`, pay);
+      await moneyPost(`/suppliers/${selected.id}/payments`, pay);
       setPay({ amount: '', method: 'cash', reference: '' }); 
       await load(); 
       await openPanel(selected);

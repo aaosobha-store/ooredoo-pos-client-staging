@@ -15,7 +15,7 @@ export default defineConfig(({ mode }) => {
     'X-Content-Type-Options': 'nosniff',
     'Referrer-Policy': 'no-referrer',
     'X-Frame-Options': 'DENY',
-    'Content-Security-Policy-Report-Only': `default-src 'self'; connect-src 'self' ${target.origin}; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; frame-ancestors 'none'; base-uri 'self'`,
+    'Content-Security-Policy': `default-src 'self'; connect-src 'self' ${target.origin}; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'`,
   };
   return {
     // Cache the framework and the complete offline language catalog separately

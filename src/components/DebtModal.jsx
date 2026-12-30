@@ -1,3 +1,4 @@
+import { moneyPost } from '../api/operations';
 import { useState } from 'react';
 import api from '../api/axios';
 import { useLanguage } from '../context/LanguageContext';
@@ -110,7 +111,7 @@ export default function DebtModal({ sessionId, onClose, onComplete }) {
         session_id:  sessionId, customer_id: customer.id, amount: Number(amount),
         description: trimmedDescription.length === 0 ? null : trimmedDescription,
       };
-      const r = await api.post(isRepay ? '/sales/debt-repayment' : '/sales/debt', payload);
+      const r = await moneyPost(isRepay ? '/sales/debt-repayment' : '/sales/debt', payload);
       onComplete?.(r.data.data);
     } catch (err) {
       setError(mapApiError(err));

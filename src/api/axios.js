@@ -6,6 +6,7 @@ const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001/api';
 // `withCredentials: true` sends & receives the HttpOnly refreshToken cookie automatically.
 const api = axios.create({
   baseURL: API_URL,
+  timeout: 30000,
   withCredentials: true,
   headers: {
     'Content-Type': 'application/json',
@@ -16,6 +17,12 @@ const api = axios.create({
 // duplicate /auth/refresh calls (which would otherwise look like token reuse).
 let refreshPromise = null;
 let epoch = 0;
+let accessToken = null;
+export const getAccessToken = () => accessToken;
+export function setAccessToken(value) {
+  accessToken = value || null;
+  localStorage.removeItem('accessToken');
+}
 let refreshAbort;
 
 export const operatorVersionKey = 'pos_operator_version';
@@ -55,6 +62,7 @@ const canRefresh = () => !operatorChanged() && !localStorage.getItem('pos_signed
 
 export function changeOperator() {
   epoch++;
+  setAccessToken(null);
   refreshAbort?.abort();
   refreshPromise = null;
   localStorage.removeItem('pos_recent_numbers');
@@ -68,12 +76,12 @@ const refreshAccessToken = async () => {
     const started = epoch;
     refreshAbort = new AbortController();
     refreshPromise = axios
-      .post(`${API_URL}/auth/refresh`, {}, { withCredentials: true, signal: refreshAbort.signal })
+      .post(`${API_URL}/auth/refresh`, {}, { withCredentials: true, signal: refreshAbort.signal, timeout: 15000 })
       .then((res) => {
         if (started !== epoch || !canRefresh()) throw stale();
         const newAccessToken = res.data?.data?.accessToken;
         if (!newAccessToken) throw new Error('Refresh response missing accessToken');
-        localStorage.setItem('accessToken', newAccessToken);
+        setAccessToken(newAccessToken);
         localStorage.removeItem('refreshToken'); // clean up any legacy key
         return newAccessToken;
       })
@@ -98,7 +106,7 @@ api.interceptors.request.use(
     config.operatorEpoch ??= epoch;
     config.operatorVersion = version();
     if (config.operatorEpoch !== epoch) throw stale();
-    const token = localStorage.getItem('accessToken');
+    const token = getAccessToken();
     if (token && (!operatorChanged() || !sessionCall)) {
       config.headers.Authorization = `Bearer ${token}`;
     }
@@ -133,7 +141,7 @@ api.interceptors.response.use(
         if (originalRequest.operatorEpoch !== epoch || !canRefresh()) throw stale();
         publishOperatorChange();
         localStorage.setItem('pos_signed_out', '1');
-        localStorage.removeItem('accessToken');
+        setAccessToken(null);
         localStorage.removeItem('refreshToken');
         localStorage.removeItem('user');
         if (window.location.pathname !== '/login') {

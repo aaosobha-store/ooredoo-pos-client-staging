@@ -276,7 +276,7 @@ export default function UssdTerminalModal({
         } else if (parsed.ended) {
           setIsFinished(true);
           const tx = flowToTransaction(flow);
-          setParsedTransaction(tx);
+          setParsedTransaction(tx ? { ...tx, pendingRechargeId: result.pending_recharge_id } : null);
           if (tx?.targetNumber) {
             setClientPhone(tx.targetNumber);
             checkClientExists(tx.targetNumber);
@@ -380,6 +380,7 @@ export default function UssdTerminalModal({
     return {
       cartItemId: `storm-ussd-${crypto.randomUUID()}`,
       type: 'storm',
+      pending_recharge_id: parsedTransaction.pendingRechargeId,
       amount: finalAmount,
       note: noteStr,
       discount_amount: 0,

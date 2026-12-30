@@ -1,3 +1,4 @@
+import { moneyPost } from '../api/operations';
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import api from '../api/axios';
 import { useLanguage } from '../context/LanguageContext';
@@ -93,7 +94,7 @@ export default function RegisterExpenseModal({ mode = 'cashier', storeId, onClos
 
     setSubmitting(true);
     try {
-      const r = await api.post('/finances/expenses', payload);
+      const r = await moneyPost('/finances/expenses', payload);
       onComplete?.(r.data.data || r.data);
     } catch (err) {
       const data = err.response?.data || {};

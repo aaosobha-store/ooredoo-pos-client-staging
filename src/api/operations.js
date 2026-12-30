@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import api from './axios';
+import api, { getAccessToken } from './axios';
 
 // Only the opaque operation UUID is shared. Keep customer and sale data out of browser storage.
 const slot = (kind, shift) => `pos:pending:${kind}:${shift}`;
@@ -82,5 +82,51 @@ export async function acknowledgeReview(kind, shift, expectedKey) {
       throw new Error('The operation changed in another tab. Check the original result.');
     }
     setPending(name, null);
+  });
+}
+
+// Keep the same ticket after timeouts, reloads and ambiguous failures. The server
+// checks the payload fingerprint before replaying or committing a retry.
+export async function moneyPost(path, body) {
+  const routes = [
+    [/^\/sales\/debt$/, 'debt'], [/^\/sales\/debt-repayment$/, 'debt-repayment'],
+    [/^\/finances\/expenses$/, 'expense'], [/^\/advances$/, 'advance'],
+    [/^\/advances\/staff\/advance$/, 'advance'],
+    [/^\/advances\/repayment$/, 'advance-repayment'], [/^\/card-payments$/, 'card-payment'],
+    [/^\/suppliers\/\d+\/payments$/, 'supplier-payment'], [/^\/advances\/salary\/payments$/, 'salary-payment'],
+  ];
+  const kind = routes.find(([pattern]) => pattern.test(path))?.[1];
+  if (!kind) throw new Error('Unsupported money operation.');
+  // JWT subject is used only for browser-storage namespacing, never authorization.
+  const encoded = getAccessToken()?.split('.')[1];
+  if (!encoded) throw new Error('Please sign in again.');
+  const subject = JSON.parse(atob(encoded.replaceAll('-', '+').replaceAll('_', '/'))).sub;
+  const name = slot(kind, `${subject}:${path}`);
+  return withOperationLock(name, async () => {
+    const previous = localStorage.getItem(name);
+    const key = previous || crypto.randomUUID();
+    setPending(name, key);
+    try {
+      if (previous) {
+        try {
+          const { data } = await api.get('/sales/operations/' + key);
+          if (data.kind !== kind) throw new Error('Ask a supervisor to review this operation.');
+          setPending(name, null);
+          return { data: { data: data.result } };
+        } catch (error) {
+          if (error.response?.data?.code !== 'OPERATION_MISSING') throw error;
+        }
+      }
+      const response = await api.post(path, body, { headers: { 'Idempotency-Key': key } });
+      setPending(name, null);
+      return response;
+    } catch (error) {
+      const status = error.response?.status;
+      const code = error.response?.data?.code;
+      if (!previous && status >= 400 && status < 500 && ![408, 429].includes(status) && !code?.startsWith('OPERATION_')) {
+        setPending(name, null);
+      }
+      throw error;
+    }
   });
 }

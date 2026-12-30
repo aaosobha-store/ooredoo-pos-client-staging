@@ -1,3 +1,4 @@
+import { moneyPost } from '../api/operations';
 import { scheduleLoad } from '../hooks/scheduleLoad';
 import { useState, useEffect, useCallback } from 'react';
 import api from '../api/axios';
@@ -45,7 +46,7 @@ export default function CardPaymentModal({ onClose, onComplete, onChanged }) {
     if (!amountOk) { setError(t('cardpay.amount_invalid')); return; }
     setSubmitting(true);
     try {
-      await api.post('/card-payments', { amount: Number(amount), note: note.trim() || undefined });
+      await moneyPost('/card-payments', { amount: Number(amount), note: note.trim() || undefined });
       onComplete?.();
     } catch (err) {
       setError(err.response?.data?.message || t('common.action_failed'));

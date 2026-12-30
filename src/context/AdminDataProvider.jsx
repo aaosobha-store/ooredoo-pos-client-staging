@@ -34,7 +34,7 @@ export function AdminDataProvider({ children }) {
         api.get('/products/categories').catch(() => ({ data: { data: [] } })),
         api.get('/offers').catch(() => ({ data: { data: [] } })),
         api.get('/offers/categories').catch(() => ({ data: { data: [] } })),
-        api.get('/users').catch(() => ({ data: { data: [] } }))
+        (user.isSuperuser && !user.storeId ? api.get('/users') : Promise.resolve({ data: { data: [] } })).catch(() => ({ data: { data: [] } }))
       ]);
 
       setAdminData({

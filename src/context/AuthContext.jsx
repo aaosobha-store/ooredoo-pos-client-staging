@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import api, { bindOperatorTab, changeOperator, operatorChanged, operatorVersionKey, publishOperatorChange, refreshAccessToken, selectStoreForTab } from '../api/axios';
+import api, { getAccessToken, setAccessToken, bindOperatorTab, changeOperator, operatorChanged, operatorVersionKey, publishOperatorChange, refreshAccessToken, selectStoreForTab } from '../api/axios';
 
 import { AuthContext } from './authState';
 
@@ -42,7 +42,7 @@ export const AuthProvider = ({ children }) => {
     async function verifySession() {
       try {
         if (localStorage.getItem('pos_signed_out')) return;
-        let token = localStorage.getItem('accessToken');
+        let token = getAccessToken();
         if (!token) {
           // Try silent restore from the HttpOnly refreshToken cookie
           token = await refreshAccessToken();
@@ -59,7 +59,7 @@ export const AuthProvider = ({ children }) => {
         if (active && !operatorChanged()) setUser(normalizeUser(response.data.data));
       } catch {
         if (!active || operatorChanged()) return;
-        localStorage.removeItem('accessToken');
+        setAccessToken(null);
         localStorage.removeItem('refreshToken');
         setUser(null);
       } finally {
@@ -79,7 +79,7 @@ export const AuthProvider = ({ children }) => {
   const persistSession = ({ accessToken, user: userData }) => {
     publishOperatorChange();
     localStorage.removeItem('pos_signed_out');
-    localStorage.setItem('accessToken', accessToken);
+    setAccessToken(accessToken);
     localStorage.removeItem('refreshToken');
     const normalized = normalizeUser(userData);
     setUser(normalized);
@@ -133,15 +133,16 @@ export const AuthProvider = ({ children }) => {
       setUser(null);
       return;
     }
+    const logoutToken = getAccessToken();
     const attempt = publishOperatorChange();
     localStorage.setItem('pos_signed_out', '1');
     try {
-      await api.post('/auth/logout', {}, { timeout: 8000 });
+      await api.post('/auth/logout', {}, { timeout: 8000, headers: { Authorization: `Bearer ${logoutToken}` } });
     } catch {
       console.warn('Server logout unavailable. Local session cleared.');
     } finally {
       if (localStorage.getItem(operatorVersionKey) === attempt) {
-        localStorage.removeItem('accessToken');
+        setAccessToken(null);
         localStorage.removeItem('refreshToken');
         localStorage.removeItem('user');
         setUser(null);

@@ -1,3 +1,4 @@
+import { getAccessToken, setAccessToken } from '../src/api/axios';
 import { vi, it, expect, afterEach, beforeEach } from 'vitest';
 import axios from 'axios';
 import { act, render, screen, fireEvent } from '@testing-library/react';
@@ -32,7 +33,7 @@ function Terminal() {
 const app = () => <MemoryRouter initialEntries={['/pos','/pos']}><AuthProvider><Terminal /></AuthProvider></MemoryRouter>;
 
 it('logout, back and reload isolate the second operator even after a late response', async () => {
-  localStorage.setItem('accessToken', 'first');
+  setAccessToken( 'first');
   localStorage.setItem('pos_recent_numbers', '["fixture"]');
   const deferred = Promise.withResolvers();
   api.defaults.adapter = async config => {
@@ -65,10 +66,10 @@ it('shares one refresh and discards a late refresh at logout', async () => {
   const both = Promise.allSettled([refreshAccessToken(), refreshAccessToken()]);
   expect(post).toHaveBeenCalledOnce();
   changeOperator();
-  localStorage.setItem('accessToken','second');
+  setAccessToken('second');
   pending.resolve({ data: { data: { accessToken: 'stale' } } });
   expect((await both).every(r => r.status === 'rejected')).toBe(true);
-  expect(localStorage.getItem('accessToken')).toBe('second');
+  expect(getAccessToken()).toBe('second');
 });
 
 it.each(['ussd','batch'])('checks status after uncertain %s without re-submitting', async kind => {
@@ -93,7 +94,7 @@ it('retries simultaneous 401s with a single successful refresh', async () => {
 });
 
 it('clears the old operator view and rejects the refresh when another tab signs in', async () => {
-  localStorage.setItem('accessToken', 'first');
+  setAccessToken( 'first');
   api.defaults.adapter = async config => ({
     config, data: { data: { id: 1, username: 'One', role: 'cashier' } },
   });
@@ -104,7 +105,7 @@ it('clears the old operator view and rejects the refresh when another tab signs 
   const refresh = refreshAccessToken();
   const rejected = expect(refresh).rejects.toMatchObject({ code: 'ERR_CANCELED' });
   localStorage.setItem(operatorVersionKey, 'other-tab');
-  localStorage.setItem('accessToken', 'second');
+  // A different tab owns its own in-memory token.
   await expect(api.get('/slow')).rejects.toMatchObject({ code: 'ERR_CANCELED' });
   act(() => window.dispatchEvent(new StorageEvent('storage', {
     key: operatorVersionKey, newValue: 'other-tab', storageArea: localStorage,
@@ -113,7 +114,7 @@ it('clears the old operator view and rejects the refresh when another tab signs 
   expect(screen.queryByText('One')).toBeNull();
   deferred.resolve({ data: { data: { accessToken: 'stale' } } });
   await rejected;
-  expect(localStorage.getItem('accessToken')).toBe('second');
+  expect(getAccessToken()).toBeNull();
 });
 
 it('keeps the pending reference after tab storage is cleared and excludes concurrent submits', async () => {

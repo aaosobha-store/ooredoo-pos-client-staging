@@ -1,3 +1,6 @@
+import { useAuth } from '../hooks/useAuth';
+import { canUseGlobalFinance } from '../utils/capabilities';
+import { visiblePoll } from '../hooks/visiblePoll';
 import { useState, useEffect, useMemo, useRef } from 'react';
 import api from '../api/axios';
 import { useLanguage } from '../context/LanguageContext';
@@ -26,6 +29,8 @@ export default function AccessorySaleModal({
   sharedCustomer,
 }) {
   const { products } = catalog;
+  const { user } = useAuth();
+  const canDiscount = canUseGlobalFinance(user);
   const { t } = useLanguage();
 
   const [step, setStep] = useState('product');
@@ -72,8 +77,18 @@ export default function AccessorySaleModal({
   const searchInputRef = useRef(null);
 
   useEffect(() => {
-    if (step === 'product') setTimeout(() => searchInputRef.current?.focus(), 50);
-  }, [step]);
+    if (step !== 'product') return undefined;
+    const timer = setTimeout(() => searchInputRef.current?.focus(), 50);
+    return () => clearTimeout(timer);
+  }, [step, cartItems.length]);
+
+  useEffect(() => {
+    const close = event => {
+      if (event.key === 'Escape' && !submitting) { event.preventDefault(); onClose(); }
+    };
+    document.addEventListener('keydown', close);
+    return () => document.removeEventListener('keydown', close);
+  }, [onClose, submitting]);
 
   useEffect(() => {
     if (!sharedCustomer?.loyaltySettings) {
@@ -83,8 +98,8 @@ export default function AccessorySaleModal({
 
   useEffect(() => {
     let interval;
-    if (discountRequestStatus === 'pending' && discountRequestId) {
-      interval = setInterval(async () => {
+    if (canDiscount && discountRequestStatus === 'pending' && discountRequestId) {
+      interval = visiblePoll(async () => {
         try {
           const res = await api.get(`/discounts/${discountRequestId}/status`);
           if (res.data.data.status !== 'pending') {
@@ -94,10 +109,10 @@ export default function AccessorySaleModal({
           setDiscountRequestStatus('idle');
           setDiscountRequestId(null);
         }
-      }, 3000);
+      });
     }
-    return () => clearInterval(interval);
-  }, [discountRequestStatus, discountRequestId]);
+    return () => interval?.();
+  }, [canDiscount, discountRequestStatus, discountRequestId]);
 
   useEffect(() => {
     if (sharedCustomer) return undefined;
@@ -379,6 +394,7 @@ export default function AccessorySaleModal({
                 </div>
                 <input
                   ref={searchInputRef}
+                  aria-label={t('modal.scan_search')}
                   type="text"
                   placeholder={t('modal.search_placeholder')}
                   value={searchQuery}
@@ -410,6 +426,7 @@ export default function AccessorySaleModal({
                         <div className="text-xs text-gray-500 mt-1 flex items-center gap-1">
                           <Barcode size={12} /> {p.barcode || 'N/A'}
                         </div>
+                        <div className="text-xs text-gray-600 mt-1">{t('counter.stock')}: {p.stock_quantity ?? '—'}</div>
                       </div>
                       <div className="text-lg font-black text-blue-700 whitespace-nowrap bg-blue-100/50 px-3 py-1 rounded-lg group-hover:bg-blue-200 transition-colors">
                         {formatDZD(p.price)}
@@ -488,7 +505,7 @@ export default function AccessorySaleModal({
                 )}
 
                 <div className="mt-3 pt-3 border-t border-gray-200">
-                  {discountRequestStatus === 'idle' && (
+                  {canDiscount && discountRequestStatus === 'idle' && (
                     <button
                       type="button"
                       onClick={requestAdminDiscount}

@@ -1,3 +1,4 @@
+import { getAccessToken, setAccessToken } from '../src/api/axios';
 import { expect, it, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
@@ -41,7 +42,7 @@ function mount(component) {
 beforeEach(() => {
   const fixtures = {
     '/sessions?status=open': [{ id: 8, opening_cash: 100 }],
-    '/sessions/8/totals': { sales_cash: 330 },
+    '/sessions/8/totals': { sales_cash: 330, card_total: 247 },
     '/card-payments/me': { total: 247 },
     '/customers/pop-reminders': { customers: [] },
     '/finances/expenses': [{ id: 3, amount: 80, description: 'Paper', expense_date: date, created_at: date }],
@@ -78,9 +79,9 @@ it.each([Daily, Range, Trends, Mine].map(Page => [Page.name, Page]))('renders %s
   expect(screen.getAllByRole('heading', { level: 1 })[0].textContent).not.toBe(en);
 });
 
-it('renders fallback card total and closes the shift without signing out', async () => {
+it('renders the scoped card total and closes the shift without signing out', async () => {
   localStorage.setItem('pos_recent_numbers', '["synthetic"]');
-  localStorage.setItem('accessToken', 'current');
+  setAccessToken( 'current');
   mount(<Dashboard />);
   await screen.findByText(/247/);
   fireEvent.click(screen.getByText(translations.en['pos.end_shift_btn']));
@@ -89,7 +90,7 @@ it('renders fallback card total and closes the shift without signing out', async
   await screen.findByText(translations.en['pos.ready_to_start']);
   expect(api.post).toHaveBeenCalledWith('/sessions/8/close', { closing_cash: 183 });
   expect(localStorage.getItem('pos_recent_numbers')).toBeNull();
-  expect(localStorage.getItem('accessToken')).toBe('current');
+  expect(getAccessToken()).toBe('current');
 });
 
 it('checks out once and opens one receipt', async () => {

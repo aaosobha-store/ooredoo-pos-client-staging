@@ -1,4 +1,4 @@
-import { scheduleLoad } from '../../hooks/scheduleLoad';
+import { visiblePoll } from '../../hooks/visiblePoll';
 import { useEffectEvent, useState, useEffect } from 'react';
 import api from '../../api/axios';
 import { useLanguage } from '../../context/LanguageContext';
@@ -51,9 +51,7 @@ export default function AdminDashboard() {
 
   const refreshDashboard = useEffectEvent(fetchDashboardData);
   useEffect(() => {
-    const cancel = scheduleLoad(() => refreshDashboard());
-    const interval = setInterval(() => refreshDashboard(), 10000);
-    return () => { cancel(); clearInterval(interval); };
+    return visiblePoll(() => refreshDashboard());
   }, []);
 
   const formatDZD = (amount) => {

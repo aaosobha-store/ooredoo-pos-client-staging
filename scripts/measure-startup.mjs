@@ -19,6 +19,8 @@ const receipt = { id: 5, ticket_id: 'TEST-5', type: 'accessory', description: pr
   amount: 200, created_at: '2026-12-26T10:00:00Z' };
 
 async function serve(dir) {
+  const headers = Object.fromEntries(readFileSync(resolve(dir, '_headers'), 'utf8').split('\n')
+    .filter(line => line.startsWith('  ')).map(line => { const i=line.indexOf(':'); return [line.slice(2,i),line.slice(i+1).trim()]; }));
   const files = new Map();
   for (const name of ['index.html', ...readdirSync(resolve(dir, 'assets')).map(f => 'assets/' + f)]) {
     const type = { js: 'text/javascript', css: 'text/css', html: 'text/html' }[name.split('.').pop()];
@@ -28,7 +30,7 @@ async function serve(dir) {
     const path = new URL(req.url, 'http://localhost').pathname;
     const file = files.get(['/pos', '/admin/reports/range'].includes(path) ? '/index.html' : path);
     if (!file) return res.writeHead(404).end();
-    res.writeHead(200, { 'Content-Type': file.type, 'Content-Encoding': 'gzip',
+    res.writeHead(200, { ...headers, 'Content-Type': file.type, 'Content-Encoding': 'gzip',
       'Content-Length': file.bytes.length, 'Cache-Control': 'no-store' });
     res.end(file.bytes);
   });
@@ -42,7 +44,8 @@ async function measure(browser, origin, role, checkPrint) {
     const errors = [], orders = [];
     const cashier = role === 'cashier';
     const fixtures = {
-      '/auth/me': { id: 44, role, full_name: 'Fixture operator', store_id: 1, store_name: 'Test' },
+      '/auth/me': { id: 44, role, full_name: 'Fixture operator', store_id: cashier ? 1 : null, isSuperuser: !cashier, store_name: 'Test' },
+      '/auth/refresh': { accessToken: 'synthetic-token' },
       '/products': [product], '/sessions?status=open': [{ id: 8, opening_cash: 100 }],
       '/sessions/8/totals': { sales_cash: 0 }, '/card-payments/me': { total: 0 },
       '/settings/loyalty': {}, '/settings/receipt-print': {}, '/customers/pop-reminders': { customers: [] },
@@ -55,8 +58,8 @@ async function measure(browser, origin, role, checkPrint) {
       if (!url.pathname.startsWith('/api/')) return route.abort();
       const path = url.pathname.slice(4);
       if (request.method() === 'POST') {
-        if (path !== '/sales/batch') errors.push('Unexpected POST ' + path);
-        else orders.push(request.postDataJSON());
+        if (!['/sales/batch', '/auth/refresh'].includes(path)) errors.push('Unexpected POST ' + path);
+        else if (path === '/sales/batch') orders.push(request.postDataJSON());
       }
       const data = fixtures[path + url.search] ?? fixtures[path] ?? [];
       await route.fulfill({ status: path === '/sales/batch' ? 201 : 200,
@@ -72,7 +75,9 @@ async function measure(browser, origin, role, checkPrint) {
     await session.send('Network.emulateNetworkConditions', profile);
     await session.send('Emulation.setCPUThrottlingRate', { rate: slowdown });
     await page.addInitScript(isCashier => {
-      localStorage.setItem('accessToken', 'synthetic-token');
+      localStorage.removeItem('accessToken');
+      window.cspViolations = [];
+      document.addEventListener('securitypolicyviolation', event => window.cspViolations.push(event.violatedDirective));
       window.print = () => { window.printRequested = true; };
       const button = label => Array.from(document.querySelectorAll('button')).find(el =>
         !el.disabled && el.getClientRects().length && el.textContent.includes(label));
@@ -134,6 +139,8 @@ async function measure(browser, origin, role, checkPrint) {
       }
     }
     assert.deepEqual(errors, []);
+    assert.deepEqual(await page.evaluate(() => window.cspViolations), []);
+    assert.equal(await page.evaluate(() => localStorage.getItem('accessToken')), null);
     return stats;
   } finally {
     await context.close();

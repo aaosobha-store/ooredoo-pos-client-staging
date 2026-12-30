@@ -1,3 +1,4 @@
+import { moneyPost } from '../../api/operations';
 import { scheduleLoad } from '../../hooks/scheduleLoad';
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import api from '../../api/axios';
@@ -477,7 +478,7 @@ function RecordPaymentModal({ target, month, onClose, onDone }) {
 
     setSubmitting(true); setError(''); setRegisterBalance(null);
     try {
-      const r = await api.post('/advances/salary/payments', {
+      const r = await moneyPost('/advances/salary/payments', {
         ...(isStaff ? { staff_id: target.staff_id } : { cashier_id: target.cashier_id }),
         month,
         amount: Number(raw),
@@ -808,7 +809,7 @@ function StaffAdvanceModal({ target, month, onClose, onDone }) {
     if (!AMOUNT_RE.test(raw) || Number(raw) < 0.01) { setError(t('validation.valid_amount_required')); return; }
     setSubmitting(true); setError('');
     try {
-      await api.post('/advances/staff/advance', {
+      await moneyPost('/advances/staff/advance', {
         staff_id: target.staff_id, amount: Number(raw), month, note: note.trim() || undefined,
       });
       onDone(`Advance of ${formatDZD(Number(raw))} logged for ${target.cashier_name}.`);

@@ -1,3 +1,4 @@
+import PendingRecharges from '../../components/PendingRecharges';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../../api/axios';
@@ -96,6 +97,7 @@ export function StoreOverview({ manage = false }) {
   return <section className="space-y-5">
     <h1 className="text-2xl font-bold">{manage ? 'Stores' : user.storeId ? 'Store overview' : 'Head Office overview'}</h1>
     <Status {...status} notice={notice} />
+    <PendingRecharges />
     {manage && <form className={card} onSubmit={onboard}>
       <h2 className="font-semibold">Create store</h2>
       <Field name="name" label="Store name" maxLength={100} />
