@@ -39,7 +39,7 @@
     "jsdom": "^30.0.1",
     "playwright-core": "1.61.1",
     "postcss": "^8.5.14",
-    "tailwindcss": "^4.2.4",
+    "tailwindcss": "^4.3.5",
     "vite": "^8.0.10",
     "vitest": "^4.1.10"
   },
